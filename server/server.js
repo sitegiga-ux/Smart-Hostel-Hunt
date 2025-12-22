@@ -4,6 +4,7 @@ import cors from 'cors';
 import morgan from 'morgan';
 import { connectDB } from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
+import hostelRoutes from './routes/hostelRoutes.js';
 
 dotenv.config();
 await connectDB();
@@ -17,6 +18,7 @@ app.use(morgan('dev'));
 
 // Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/hostels', hostelRoutes);
 
 // Test route
 app.get('/', (req, res) => {
@@ -26,3 +28,5 @@ app.get('/', (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+
+
