@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import { connectDB } from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import hostelRoutes from './routes/hostelRoutes.js';
+import bookingRoutes from './routes/bookingRoutes.js';
 
 dotenv.config();
 await connectDB();
@@ -19,6 +20,7 @@ app.use(morgan('dev'));
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/hostels', hostelRoutes);
+app.use('/api/bookings', bookingRoutes);
 
 // Test route
 app.get('/', (req, res) => {
