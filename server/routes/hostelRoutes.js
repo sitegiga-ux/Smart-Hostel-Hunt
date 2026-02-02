@@ -13,17 +13,17 @@ import {
 
 const router = express.Router();
 
+// � Owner-only routes (MUST come BEFORE generic :id routes)
+router.get('/my', protect, authorize('owner'), getMyHostels);
+router.put('/:id/approve', protect, authorize('admin'), approveHostel);
+
 // 🔓 Public routes (no auth)
 router.get('/', getHostels);
 router.get('/:id', getHostel);
 
-// 🔒 Owner-only routes
+// 🔒 Owner-only routes (specific ID operations)
 router.post('/', protect, authorize('owner'), createHostel);
-router.get('/my', protect, authorize('owner'), getMyHostels);
 router.put('/:id', protect, authorize('owner'), updateHostel);
 router.delete('/:id', protect, authorize('owner'), deleteHostel);
-
-// 👮 Admin-only route (MUST come AFTER general :id routes to avoid conflict)
-router.put('/:id/approve', protect, authorize('admin'), approveHostel);
 
 export default router;

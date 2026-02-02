@@ -12,8 +12,8 @@ export const createHostel = async (req, res) => {
     if (!address) return res.status(400).json({ success: false, message: 'Address is required' });
     if (minRent == null) return res.status(400).json({ success: false, message: 'minRent is required' });
     if (maxRent == null) return res.status(400).json({ success: false, message: 'maxRent is required' });
-    if (!genderPolicy || !['boys', 'girls', 'mixed'].includes(genderPolicy)) {
-      return res.status(400).json({ success: false, message: 'Valid genderPolicy required: boys/girls/mixed' });
+    if (!genderPolicy || !['male', 'female', 'both'].includes(genderPolicy)) {
+      return res.status(400).json({ success: false, message: 'Valid genderPolicy required: male/female/both' });
     }
     if (!Array.isArray(facilities) || facilities.length === 0) {
       return res.status(400).json({ success: false, message: 'At least one facility is required' });

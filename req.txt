@@ -1,0 +1,3 @@
+1. Hostle ka proper schema create karro
+2. Rooms ka schema create karro jismee ( pictures , avilableSeats , roomStatus , rent , roomFacilites , room review , hostleId,ownerId)
+3. 

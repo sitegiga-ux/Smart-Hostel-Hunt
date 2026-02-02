@@ -14,12 +14,14 @@ const router = express.Router();
 
 // Student routes
 router.post('/', protect, authorize('student'), createBooking);
-router.get('/me', protect, authorize('student'), getMyBookings);
-router.post('/:bookingId/payment', protect, authorize('student'), submitPayment);
+router.get('/my', protect, authorize('student'), getMyBookings);
 
-// Owner routes
+// Owner routes (must come before /:bookingId routes to avoid conflict)
 router.get('/owner', protect, authorize('owner'), getOwnerBookings);
+
+// Booking-specific routes
 router.put('/:bookingId/status', protect, authorize('owner'), updateBookingStatus);
+router.post('/:bookingId/payment', protect, authorize('student'), submitPayment);
 router.put('/:bookingId/payment/status', protect, authorize('owner'), updatePaymentStatus);
 
 export default router;

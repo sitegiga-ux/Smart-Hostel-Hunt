@@ -1,14 +1,15 @@
 {
   "name": "server",
   "version": "1.0.0",
-  "description": "",
+  "description": "SmartHostelHunt Backend API",
   "main": "server.js",
   "type": "module",
   "scripts": {
-    "start": "node src/server.js",
-    "server": "nodemon src/server.js"
+    "start": "node server.js",
+    "server": "nodemon server.js",
+    "dev": "nodemon server.js"
   },
-  "keywords": [],
+  "keywords": ["hostel", "booking", "rental"],
   "author": "",
   "license": "ISC",
   "dependencies": {
@@ -25,3 +26,4 @@
     "nodemon": "^3.1.11"
   }
 }
+

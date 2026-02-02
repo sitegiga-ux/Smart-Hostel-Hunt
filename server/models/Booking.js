@@ -17,12 +17,20 @@ const bookingSchema = new mongoose.Schema({
     ref: 'Hostel',
     required: true
   },
-  roomType: {
-    type: String,
-    enum: ['private', 'shared'],
-    default: 'private'
+  // ✅ Added: Link to specific room
+  room: {
+    type: mongoose.Schema.ObjectId,
+    ref: 'Room',
+    required: true
   },
+  // ❌ Removed: roomType (data duplication se bachne ke liye)
+  
   checkInDate: {
+    type: Date,
+    required: true
+  },
+  // ✅ Added: Actual check-out date
+  checkOutDate: {
     type: Date,
     required: true
   },
@@ -46,8 +54,13 @@ const bookingSchema = new mongoose.Schema({
 }, {
   toJSON: { virtuals: true },
   toObject: { virtuals: true },
-  timestamps: true // 👈 Auto createdAt & updatedAt
+  timestamps: true
 });
+
+// Performance indexes
+bookingSchema.index({ student: 1, status: 1 });
+bookingSchema.index({ owner: 1, status: 1 });
+bookingSchema.index({ hostel: 1, room: 1 });
 
 // Virtual populate payment
 bookingSchema.virtual('payment', {

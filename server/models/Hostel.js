@@ -5,12 +5,17 @@ const hostelSchema = new mongoose.Schema(
     owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,             // jis owner ne hostel add kia
+      required: true,
     },
     name: {
       type: String,
       required: true,
       trim: true,
+    },
+    availableSeats: {
+      type: Number,
+      required: true,
+      default: 0,
     },
     city: {
       type: String,
@@ -42,7 +47,7 @@ const hostelSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: ['pending', 'approved', 'rejected'],
-      default: 'pending',         // owner create karega to pehle pending
+      default: 'pending',
     },
     isActive: {
       type: Boolean,
