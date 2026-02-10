@@ -44,6 +44,7 @@ export const register = async (req, res) => {
       role: role || 'student',
       gender: role === 'student' ? gender : undefined,
       university: role === 'student' ? university : undefined,
+      isVerified: true // 👈 Explicitly set
     });
 
     const token = generateToken(user._id);
@@ -58,6 +59,7 @@ export const register = async (req, res) => {
         role: user.role,
         isVerified: user.isVerified,
       },
+      message: 'Registration successful! Please check your email to verify your account.'
     });
   } catch (err) {
     console.error('Register error:', err);
@@ -85,6 +87,14 @@ export const login = async (req, res) => {
       return res.status(401).json({ 
         success: false, 
         message: 'Invalid email or password' 
+      });
+    }
+
+    // 👇 NEW: Check if email is verified
+    if (!user.isVerified) {
+      return res.status(401).json({ 
+        success: false, 
+        message: 'Please verify your email address before logging in' 
       });
     }
 
@@ -133,4 +143,98 @@ export const getMe = async (req, res) => {
       ...(role === 'student' && { university, gender })
     },
   });
+};
+
+// 👇 NEW: Verify email endpoint
+export const verifyEmail = async (req, res) => {
+  try {
+    const { token } = req.body;
+
+    if (!token) {
+      return res.status(400).json({
+        success: false,
+        message: 'Verification token is required'
+      });
+    }
+
+    // Hash the token
+    const crypto = require('crypto');
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(token)
+      .digest('hex');
+
+    const user = await User.findOne({
+      emailVerificationToken: hashedToken,
+      emailVerificationExpires: { $gt: Date.now() }
+    });
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or expired verification token'
+      });
+    }
+
+    user.isVerified = true;
+    user.emailVerificationToken = undefined;
+    user.emailVerificationExpires = undefined;
+    await user.save();
+
+    res.json({
+      success: true,
+      message: 'Email verified successfully! Your account is now active.'
+    });
+  } catch (err) {
+    console.error('Email verification error:', err);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Server error during email verification' 
+    });
+  }
+};
+
+// 👇 NEW: Resend verification email endpoint
+export const resendVerificationEmail = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email is required'
+      });
+    }
+
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    if (user.isVerified) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email already verified'
+      });
+    }
+
+    const verificationToken = user.generateEmailVerificationToken();
+    await user.save({ validateBeforeSave: false });
+
+    res.json({
+      success: true,
+      message: 'Verification email resent successfully! Please check your inbox.',
+      token: verificationToken // For frontend testing (remove in production)
+    });
+  } catch (err) {
+    console.error('Resend verification email error:', err);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Server error while resending verification email' 
+    });
+  }
 };

@@ -1,6 +1,7 @@
 // server/models/User.js
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 
 const userSchema = new mongoose.Schema(
   {
@@ -42,13 +43,19 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // 👇 NEW: Email verification fields
+    emailVerificationToken: String,
+    emailVerificationExpires: Date,
+    // 👇 NEW: Password reset fields
+    passwordResetToken: String,
+    passwordResetExpires: Date,
   },
   {
     timestamps: true,
   }
 );
 
-// password hash before save
+// Password hash before save
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
 
@@ -56,9 +63,31 @@ userSchema.pre('save', async function () {
   this.password = await bcrypt.hash(this.password, salt);
 });
 
-// compare password method
+// Compare password method
 userSchema.methods.comparePassword = async function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
+};
+
+// Generate email verification token
+userSchema.methods.generateEmailVerificationToken = function () {
+  const verificationToken = crypto.randomBytes(32).toString('hex');
+  this.emailVerificationToken = crypto
+    .createHash('sha256')
+    .update(verificationToken)
+    .digest('hex');
+  this.emailVerificationExpires = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
+  return verificationToken;
+};
+
+// Generate password reset token
+userSchema.methods.generatePasswordResetToken = function () {
+  const resetToken = crypto.randomBytes(32).toString('hex');
+  this.passwordResetToken = crypto
+    .createHash('sha256')
+    .update(resetToken)
+    .digest('hex');
+  this.passwordResetExpires = Date.now() + 3600000; // 1 hour
+  return resetToken;
 };
 
 const User = mongoose.model('User', userSchema);
