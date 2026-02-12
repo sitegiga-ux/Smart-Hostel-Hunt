@@ -53,6 +53,11 @@ const hostelSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    
+    images: [{
+      type: String, 
+      default: []
+    }],
   },
   { timestamps: true }
 );

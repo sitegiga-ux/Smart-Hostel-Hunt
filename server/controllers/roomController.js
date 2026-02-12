@@ -5,7 +5,15 @@ import Hostel from '../models/Hostel.js';
 // POST /api/rooms → Owner creates room (owner only)
 export const createRoom = async (req, res) => {
   try {
-    const { hostelId, roomNumber, roomType, capacity, monthlyRent, facilities, images } = req.body;
+    const { 
+      hostelId, 
+      roomNumber, 
+      roomType, 
+      capacity, 
+      monthlyRent, 
+      facilities,
+      imageUrls // 👈 Cloudinary URLs from middleware
+    } = req.body;
 
     if (!hostelId || !roomNumber || !capacity || !monthlyRent) {
       return res.status(400).json({
@@ -30,7 +38,7 @@ export const createRoom = async (req, res) => {
       capacity,
       monthlyRent,
       facilities: facilities || [],
-      images: images || [],
+      images: imageUrls || [], // 👈 Add images from Cloudinary
     });
 
     res.status(201).json({ success: true, room });
@@ -99,7 +107,15 @@ export const updateRoom = async (req, res) => {
       });
     }
 
-    const { roomNumber, capacity, monthlyRent, facilities, currentOccupancy, status } = req.body;
+    const { 
+      roomNumber, 
+      capacity, 
+      monthlyRent, 
+      facilities, 
+      currentOccupancy, 
+      status,
+      imageUrls // 👈 Handle image updates
+    } = req.body;
 
     if (roomNumber) room.roomNumber = roomNumber;
     if (capacity) room.capacity = capacity;
@@ -107,6 +123,7 @@ export const updateRoom = async (req, res) => {
     if (facilities) room.facilities = facilities;
     if (currentOccupancy !== undefined) room.currentOccupancy = currentOccupancy;
     if (status) room.status = status;
+    if (imageUrls) room.images = imageUrls; // 👈 Update images
 
     await room.save();
 

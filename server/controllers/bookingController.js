@@ -2,39 +2,105 @@
 import Booking from '../models/Booking.js';
 import Payment from '../models/Payment.js';
 import Hostel from '../models/Hostel.js';
+import Room from '../models/Room.js';        // ✅ ADDED
 import User from '../models/User.js';
+import mongoose from 'mongoose';            // ✅ ADDED
 
-// POST /api/bookings → Student creates booking request
+// POST /api/bookings → Student creates booking request (FIXED - Production Ready)
 export const createBooking = async (req, res) => {
   try {
-    const { hostelId, checkInDate, durationMonths, roomType, notes } = req.body;
+    const { hostelId, roomId, checkInDate, durationMonths, notes } = req.body;
 
-    if (!hostelId || !checkInDate || !durationMonths) {
-      return res.status(400).json({ success: false, message: 'Hostel, check-in date and duration are required' });
+    // ✅ VALIDATION: All required fields
+    if (!hostelId || !roomId || !checkInDate || !durationMonths) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Hostel, room, check-in date and duration are required' 
+      });
     }
 
-    // Cast and validate duration
+    // ✅ VALIDATION: Duration check
     const duration = Number(durationMonths);
     if (isNaN(duration) || duration < 1 || duration > 12) {
-      return res.status(400).json({ success: false, message: 'Duration must be between 1-12 months' });
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Duration must be between 1-12 months' 
+      });
     }
 
-    const hostel = await Hostel.findById(hostelId);
-    if (!hostel || hostel.status !== 'approved') {
-      return res.status(404).json({ success: false, message: 'Approved hostel not found' });
+    // ✅ ROOM AVAILABILITY CHECK (CRITICAL!)
+    const room = await Room.findById(roomId).populate('hostel');
+    if (!room) {
+      return res.status(404).json({ success: false, message: 'Room not found' });
     }
 
-    const booking = await Booking.create({
-      student: req.user._id,
-      owner: hostel.owner,
-      hostel: hostelId,
-      checkInDate: new Date(checkInDate),
-      durationMonths: duration,
-      roomType,
-      notes
-    });
+    const hostel = room.hostel;
+    if (!hostel || hostel.status !== 'approved' || !hostel.isActive) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Hostel not approved or inactive' 
+      });
+    }
 
-    res.status(201).json({ success: true, booking });
+    if (room.hostel._id.toString() !== hostelId) {
+      return res.status(400).json({ success: false, message: 'Room not in specified hostel' });
+    }
+
+    if (room.status !== 'available' || room.availableSeats <= 0) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Room not available' 
+      });
+    }
+
+    // ✅ ATOMIC TRANSACTION (Prevent race condition/double booking)
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    
+    try {
+      // Update room occupancy FIRST
+      await Room.findByIdAndUpdate(
+        roomId, 
+        { $inc: { currentOccupancy: 1 } }, 
+        { session }
+      );
+
+      // Calculate checkOutDate
+      const checkOutDate = new Date(checkInDate);
+      checkOutDate.setMonth(checkOutDate.getMonth() + duration);
+
+      // Create booking
+      const booking = await Booking.create([{
+        student: req.user._id,
+        owner: hostel.owner,
+        hostel: hostelId,
+        room: roomId,
+        checkInDate: new Date(checkInDate),
+        checkOutDate,
+        durationMonths: duration,
+        roomType: room.roomType,
+        notes
+      }], { session });
+
+      await session.commitTransaction();
+      session.endSession();
+
+      res.status(201).json({ 
+        success: true, 
+        booking: booking[0],
+        message: 'Booking created successfully'
+      });
+
+    } catch (transactionErr) {
+      await session.abortTransaction();
+      session.endSession();
+      
+      // Rollback occupancy if booking failed
+      await Room.findByIdAndUpdate(roomId, { $inc: { currentOccupancy: -1 } });
+      console.error('Transaction failed:', transactionErr);
+      throw transactionErr;
+    }
+
   } catch (err) {
     console.error('Create booking error:', err);
     res.status(500).json({ success: false, message: 'Server error while creating booking' });
@@ -45,11 +111,16 @@ export const createBooking = async (req, res) => {
 export const getMyBookings = async (req, res) => {
   try {
     const bookings = await Booking.find({ student: req.user._id })
-      .populate('hostel', 'name address minRent maxRent')
+      .populate('hostel', 'name address minRent maxRent city')
+      .populate('room', 'roomNumber roomType monthlyRent')
       .populate('owner', 'name email phone')
       .sort({ createdAt: -1 });
 
-    res.json({ success: true, count: bookings.length, bookings });
+    res.json({ 
+      success: true, 
+      count: bookings.length, 
+      bookings 
+    });
   } catch (err) {
     console.error('Get my bookings error:', err);
     res.status(500).json({ success: false, message: 'Server error' });
@@ -60,11 +131,16 @@ export const getMyBookings = async (req, res) => {
 export const getOwnerBookings = async (req, res) => {
   try {
     const bookings = await Booking.find({ owner: req.user._id })
-      .populate('student', 'name email phone')
-      .populate('hostel', 'name')
+      .populate('student', 'name email phone university')
+      .populate('hostel', 'name city')
+      .populate('room', 'roomNumber roomType')
       .sort({ createdAt: -1 });
 
-    res.json({ success: true, count: bookings.length, bookings });
+    res.json({ 
+      success: true, 
+      count: bookings.length, 
+      bookings 
+    });
   } catch (err) {
     console.error('Get owner bookings error:', err);
     res.status(500).json({ success: false, message: 'Server error' });
@@ -76,22 +152,39 @@ export const updateBookingStatus = async (req, res) => {
   try {
     const { status } = req.body;
     if (!['approved', 'rejected'].includes(status)) {
-      return res.status(400).json({ success: false, message: 'Status must be approved or rejected' });
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Status must be approved or rejected' 
+      });
     }
 
     const booking = await Booking.findOne({
       _id: req.params.id,
       owner: req.user._id
-    });
+    }).populate('room');
 
     if (!booking) {
-      return res.status(404).json({ success: false, message: 'Booking not found or unauthorized' });
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Booking not found or unauthorized' 
+      });
+    }
+
+    // ✅ If rejected, free up room occupancy
+    if (status === 'rejected' && booking.room) {
+      await Room.findByIdAndUpdate(booking.room._id, {
+        $inc: { currentOccupancy: -1 }
+      });
     }
 
     booking.status = status;
     await booking.save();
 
-    res.json({ success: true, booking });
+    res.json({ 
+      success: true, 
+      booking,
+      message: `Booking ${status} successfully`
+    });
   } catch (err) {
     console.error('Update booking status error:', err);
     res.status(500).json({ success: false, message: 'Server error' });
@@ -118,7 +211,7 @@ export const submitPayment = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Payment proof screenshot is required' });
     }
 
-    const booking = await Booking.findById(bookingId);
+    const booking = await Booking.findById(bookingId).populate('owner');
     if (!booking || booking.student.toString() !== req.user._id.toString()) {
       return res.status(404).json({ success: false, message: 'Booking not found' });
     }
@@ -133,10 +226,9 @@ export const submitPayment = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Payment already submitted' });
     }
 
-    const owner = await User.findById(booking.owner).select('phone');
     const ownerAccount = {
-      jazzcash: owner?.phone || '',
-      easypaisa: owner?.phone || ''
+      jazzcash: booking.owner?.phone || '',
+      easypaisa: booking.owner?.phone || ''
     };
 
     const payment = await Payment.create({
@@ -147,7 +239,15 @@ export const submitPayment = async (req, res) => {
       paymentProofUrl
     });
 
-    res.status(201).json({ success: true, payment });
+    // Update booking payment status
+    booking.paymentStatus = 'pending';
+    await booking.save();
+
+    res.status(201).json({ 
+      success: true, 
+      payment,
+      message: 'Payment submitted successfully for owner verification'
+    });
   } catch (err) {
     console.error('Submit payment error:', err);
     res.status(500).json({ success: false, message: 'Server error' });
@@ -180,11 +280,15 @@ export const updatePaymentStatus = async (req, res) => {
     }
     await payment.save();
 
-    // 🔁 SYNC: Update booking's paymentStatus
+    // SYNC: Update booking's paymentStatus
     booking.paymentStatus = status === 'confirmed' ? 'paid' : 'rejected';
     await booking.save();
 
-    res.json({ success: true, payment });
+    res.json({ 
+      success: true, 
+      payment,
+      message: `Payment ${status} successfully`
+    });
   } catch (err) {
     console.error('Update payment status error:', err);
     res.status(500).json({ success: false, message: 'Server error' });

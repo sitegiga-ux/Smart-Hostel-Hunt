@@ -14,10 +14,10 @@ export const register = async (req, res) => {
       });
     }
 
-    if (role && !['student', 'owner'].includes(role)) {
+    if (role && !['student', 'owner', 'admin'].includes(role)) {
       return res.status(400).json({ 
         success: false, 
-        message: 'Invalid role. Use "student" or "owner"' 
+        message: 'Invalid role. Use "student", "owner", or "admin"' 
       });
     }
 

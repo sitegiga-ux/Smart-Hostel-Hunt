@@ -4,7 +4,10 @@ import Hostel from '../models/Hostel.js';
 // POST /api/hostels (owner only)
 export const createHostel = async (req, res) => {
   try {
-    const { name, city, address, minRent, maxRent, genderPolicy, facilities } = req.body;
+    const { 
+      name, city, address, minRent, maxRent, genderPolicy, facilities,
+      imageUrls // 👈 Cloudinary URLs from middleware
+    } = req.body;
 
     // Validation
     if (!name) return res.status(400).json({ success: false, message: 'Name is required' });
@@ -28,6 +31,7 @@ export const createHostel = async (req, res) => {
       maxRent,
       genderPolicy,
       facilities,
+      images: imageUrls || [] // 👈 Add images from Cloudinary
     });
 
     res.status(201).json({
@@ -47,7 +51,7 @@ export const getHostels = async (req, res) => {
 
     const filter = {
       status: 'approved',
-      isActive: true, // 👈 Respect soft-delete
+      isActive: true,
     };
 
     if (city) filter.city = city;
@@ -103,7 +107,7 @@ export const getHostel = async (req, res) => {
   try {
     const hostel = await Hostel.findOne({ 
       _id: req.params.id, 
-      isActive: true // Only show active hostels publicly
+      isActive: true
     }).populate('owner', 'name email phone');
     
     if (!hostel) {
@@ -133,6 +137,13 @@ export const updateHostel = async (req, res) => {
     }
 
     const updates = req.body;
+    
+    // Handle image updates
+    if (updates.imageUrls) {
+      updates.images = updates.imageUrls;
+      delete updates.imageUrls;
+    }
+    
     Object.assign(hostel, updates);
     
     // Optional: If already approved, mark as pending for re-verification
