@@ -9,18 +9,27 @@ function HostelCard({ hostel }) {
 
   // ✅ Safe destructuring with defaults
   const {
-    id = "",
-    image = "https://via.placeholder.com/400x300?text=No+Image",
+    _id = "",
+    images ,
     name = "Hostel Name",
-    gender = "N/A",
+    gender = "N/A", 
     verified = false,
     distance = "N/A",
     rating = 0,
     reviews = 0,
     university = "University",
     facilities = [],
-    rent = 0,
-  } = hostel
+    maxRent = 0,
+    minRent = 0,
+  } = hostel;
+
+  const id=_id;
+
+  const image = images && images.length > 0 ? images[0] : "https://placehold.co/600x400/EEE/31343C";
+
+  const rent=(maxRent+minRent)/2;
+
+
 
   return (
     <div className="bg-white rounded-xl border border-teal-100 overflow-hidden hover:shadow-lg hover:shadow-teal-100/50 transition-all duration-300 group">

@@ -15,7 +15,7 @@ export const createHostel = async (req, res) => {
     if (!address) return res.status(400).json({ success: false, message: 'Address is required' });
     if (minRent == null) return res.status(400).json({ success: false, message: 'minRent is required' });
     if (maxRent == null) return res.status(400).json({ success: false, message: 'maxRent is required' });
-    if (!genderPolicy || !['male', 'female', 'both'].includes(genderPolicy)) {
+    if (!genderPolicy || !['male', 'female', 'both'].includes(genderPolicy.toLowerCase())) {
       return res.status(400).json({ success: false, message: 'Valid genderPolicy required: male/female/both' });
     }
     if (!Array.isArray(facilities) || facilities.length === 0) {
@@ -29,7 +29,7 @@ export const createHostel = async (req, res) => {
       address,
       minRent,
       maxRent,
-      genderPolicy,
+      genderPolicy: genderPolicy.toLowerCase(),
       facilities,
       images: imageUrls || [] // 👈 Add images from Cloudinary
     });
@@ -142,6 +142,11 @@ export const updateHostel = async (req, res) => {
     if (updates.imageUrls) {
       updates.images = updates.imageUrls;
       delete updates.imageUrls;
+    }
+
+    // Normalize genderPolicy to lowercase
+    if (updates.genderPolicy) {
+      updates.genderPolicy = updates.genderPolicy.toLowerCase();
     }
     
     Object.assign(hostel, updates);

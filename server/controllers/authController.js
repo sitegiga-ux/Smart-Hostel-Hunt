@@ -1,6 +1,7 @@
 // server/controllers/authController.js
 import User from '../models/User.js';
-import { generateToken } from '../utils/jwtHelper.js';
+import { generateToken, setTokenCookie, clearTokenCookie } from '../utils/jwtHelper.js';
+import crypto from 'crypto';
 
 // POST /api/auth/register
 export const register = async (req, res) => {
@@ -48,10 +49,10 @@ export const register = async (req, res) => {
     });
 
     const token = generateToken(user._id);
+    setTokenCookie(res, token);
 
     res.status(201).json({
       success: true,
-      token,
       user: {
         id: user._id,
         name: user.name,
@@ -107,10 +108,10 @@ export const login = async (req, res) => {
     }
 
     const token = generateToken(user._id);
+    setTokenCookie(res, token);
 
     res.json({
       success: true,
-      token,
       user: {
         id: user._id,
         name: user.name,
@@ -158,7 +159,6 @@ export const verifyEmail = async (req, res) => {
     }
 
     // Hash the token
-    const crypto = require('crypto');
     const hashedToken = crypto
       .createHash('sha256')
       .update(token)
@@ -235,6 +235,23 @@ export const resendVerificationEmail = async (req, res) => {
     res.status(500).json({ 
       success: false, 
       message: 'Server error while resending verification email' 
+    });
+  }
+};
+
+// 👇 NEW: Logout endpoint
+export const logout = async (req, res) => {
+  try {
+    clearTokenCookie(res);
+    res.json({
+      success: true,
+      message: 'Logged out successfully'
+    });
+  } catch (err) {
+    console.error('Logout error:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Server error during logout'
     });
   }
 };

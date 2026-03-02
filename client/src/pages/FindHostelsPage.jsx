@@ -1,10 +1,11 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Navbar from '../components/Navbar.jsx'
 import HostelCard from '../components/HostelCard.jsx'
 import Footer from '../components/Footer.jsx'
-import { hostels } from '../data/mockData.js'
-import { Search, SlidersHorizontal, X, SearchX, MapPin, ArrowUpDown } from 'lucide-react'
+import { hostels as api } from '../services/api.js'
+import { Search, SlidersHorizontal, X, SearchX, MapPin, ArrowUpDown, Loader } from 'lucide-react'
+import { facilityOptions, GENDER_TYPES } from '../constant/index.js' 
 
 function FindHostelsPage() {
   const [searchParams] = useSearchParams()
@@ -13,65 +14,87 @@ function FindHostelsPage() {
   const [searchQuery, setSearchQuery] = useState(initialQuery)
   const [activeSearch, setActiveSearch] = useState(initialQuery)
   const [sortBy, setSortBy] = useState('default')
+  const [allHostels, setAllHostels] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
   const [filters, setFilters] = useState({
     rent: '',
     gender: '',
     facility: '',
-    university: '',
+    city: '',
   })
   const [showMobileFilters, setShowMobileFilters] = useState(false)
+
+  // Fetch hostels on mount
+  useEffect(() => {
+    const fetchHostels = async () => {
+      try {
+        setIsLoading(true)
+        setError('')
+        const { data } = await api.list()
+        setAllHostels(data.hostels || [])
+      } catch (err) {
+        console.error('Error fetching hostels:', err)
+        setError('Failed to load hostels. Please try again later.')
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchHostels()
+  }, [])
 
   const handleSearch = () => {
     setActiveSearch(searchQuery)
   }
 
   const filteredHostels = useMemo(() => {
-    let result = hostels.filter((hostel) => {
+    let result = allHostels.filter((hostel) => {
       if (activeSearch) {
         const query = activeSearch.toLowerCase()
         const matchesSearch =
-          hostel.name.toLowerCase().includes(query) ||
-          hostel.city.toLowerCase().includes(query) ||
-          hostel.university.toLowerCase().includes(query)
+          hostel.name?.toLowerCase().includes(query) ||
+          hostel.city?.toLowerCase().includes(query)
         if (!matchesSearch) return false
       }
 
-      if (filters.gender && hostel.gender !== filters.gender) return false
-
+      const genderMatch = filters.gender ? (hostel.genderPolicy === filters.gender || (filters.gender === '' && hostel.genderPolicy === 'both')) : true
+      if (filters.gender && hostel.genderPolicy !== filters.gender && !(filters.gender === '' && hostel.genderPolicy === 'both')) return false
+      const rent= (hostel.minRent + hostel.maxRent) / 2;
       if (filters.rent) {
-        const [min, max] = filters.rent.split('-').map(Number)
-        if (hostel.rent < min || hostel.rent > max) return false
+        const [min, max] = filters.rent.split('-').map(Number);
+        console.log('Checking rent:', rent, 'against', min, max)
+        if (rent < min || rent >   max) return false
       }
 
       if (filters.facility) {
-        if (!hostel.facilities.includes(filters.facility)) return false
+        if (!hostel.facilities?.includes(filters.facility)) return false
       }
 
-      if (filters.university) {
-        if (!hostel.university.toLowerCase().includes(filters.university.toLowerCase())) return false
+      if (filters.city) {
+        if (!hostel.city?.toLowerCase().includes(filters.city.toLowerCase())) return false
       }
 
       return true
     })
 
-    if (sortBy === 'price-low') result.sort((a, b) => a.rent - b.rent)
-    else if (sortBy === 'price-high') result.sort((a, b) => b.rent - a.rent)
-    else if (sortBy === 'rating') result.sort((a, b) => b.rating - a.rating)
-    else if (sortBy === 'reviews') result.sort((a, b) => b.reviews - a.reviews)
+    if (sortBy === 'price-low') result.sort((a, b) => a.minRent - b.minRent)
+    else if (sortBy === 'price-high') result.sort((a, b) => b.maxRent - a.maxRent)
+    else if (sortBy === 'rating') result.sort((a, b) => (b.avgRating || 0) - (a.avgRating || 0))
 
     return result
-  }, [activeSearch, filters, sortBy])
+  }, [activeSearch, filters, sortBy, allHostels])
 
   const clearFilters = () => {
-    setFilters({ rent: '', gender: '', facility: '', university: '' })
+    setFilters({ rent: '', gender: '', facility: '', city: '' })
     setSearchQuery('')
     setActiveSearch('')
     setSortBy('default')
   }
 
-  const hasFilters = filters.rent || filters.gender || filters.facility || filters.university || activeSearch
+  const hasFilters = filters.rent || filters.gender || filters.facility || filters.city || activeSearch
 
-  const universities = [...new Set(hostels.map(h => h.university))]
+  const cities = [...new Set(allHostels.map(h => h.city).filter(Boolean))]
 
   const rentOptions = [
     { label: 'Any Price', value: '' },
@@ -81,7 +104,7 @@ function FindHostelsPage() {
     { label: 'Above PKR 20,000', value: '20000-100000' },
   ]
 
-  const facilityOptions = ['WiFi', 'AC', 'Generator', 'Security', 'Mess', 'Kitchen', 'Gym', 'Laundry', 'Parking']
+
 
   return (
     <div className="min-h-screen bg-teal-50/30">
@@ -129,7 +152,6 @@ function FindHostelsPage() {
           </div>
         </div>
       </div>
-
       <main className="max-w-7xl mx-auto px-4 lg:px-8 py-6">
         <div className="flex flex-col lg:flex-row gap-6">
           {/* Sidebar Filters -- Desktop */}
@@ -145,22 +167,22 @@ function FindHostelsPage() {
                     onClick={clearFilters}
                     className="text-xs text-teal-500 hover:text-teal-700 font-medium transition-colors"
                   >
-                    Clear all
+                    Clear all 
                   </button>
                 )}
               </div>
 
               <div className="space-y-5">
                 <div>
-                  <label className="block text-xs font-semibold text-teal-600 uppercase tracking-wider mb-2">University</label>
+                  <label className="block text-xs font-semibold text-teal-600 uppercase tracking-wider mb-2">City</label>
                   <select
-                    value={filters.university}
-                    onChange={(e) => setFilters({ ...filters, university: e.target.value })}
+                    value={filters.city}
+                    onChange={(e) => setFilters({ ...filters, city: e.target.value })}
                     className="w-full px-3 py-2.5 text-sm border border-teal-200 rounded-lg text-teal-700 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
                   >
-                    <option value="">All Universities</option>
-                    {universities.map((u) => (
-                      <option key={u} value={u}>{u}</option>
+                    <option value="">All Cities</option>
+                    {cities.map((c) => (
+                      <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
                 </div>
@@ -177,11 +199,13 @@ function FindHostelsPage() {
                     ))}
                   </select>
                 </div>
-
+                  
                 <div>
                   <label className="block text-xs font-semibold text-teal-600 uppercase tracking-wider mb-2">Gender</label>
                   <div className="flex gap-2">
-                    {['', 'Boys', 'Girls'].map((g) => (
+                    {['', 'boys', 'girls'].map((g) => {
+                      const labels = { '': 'both', 'boys': 'boys', 'girls': 'girls' }
+                      return (
                       <button
                         key={g}
                         onClick={() => setFilters({ ...filters, gender: g })}
@@ -191,9 +215,10 @@ function FindHostelsPage() {
                             : 'bg-teal-50 text-teal-600 hover:bg-teal-100'
                         }`}
                       >
-                        {g || 'All'}
+                        {labels[g]}
                       </button>
-                    ))}
+                    )})
+                    }
                   </div>
                 </div>
 
@@ -237,13 +262,13 @@ function FindHostelsPage() {
             {showMobileFilters && (
               <div className="mt-3 bg-white rounded-xl border border-teal-100 p-4 space-y-4">
                 <select
-                  value={filters.university}
-                  onChange={(e) => setFilters({ ...filters, university: e.target.value })}
+                  value={filters.city}
+                  onChange={(e) => setFilters({ ...filters, city: e.target.value })}
                   className="w-full px-3 py-2.5 text-sm border border-teal-200 rounded-lg text-teal-700 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                 >
-                  <option value="">All Universities</option>
-                  {universities.map((u) => (
-                    <option key={u} value={u}>{u}</option>
+                  <option value="">All Cities</option>
+                  {cities.map((c) => (
+                    <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
                 <select
@@ -256,7 +281,9 @@ function FindHostelsPage() {
                   ))}
                 </select>
                 <div className="flex gap-2">
-                  {['', 'Boys', 'Girls'].map((g) => (
+                  {['', 'male', 'female'].map((g) => {
+                    const labels = { '': 'All', 'male': 'Boys', 'female': 'Girls' }
+                    return (
                     <button
                       key={g}
                       onClick={() => setFilters({ ...filters, gender: g })}
@@ -266,9 +293,9 @@ function FindHostelsPage() {
                           : 'bg-teal-50 text-teal-600 hover:bg-teal-100'
                       }`}
                     >
-                      {g || 'All'}
+                      {labels[g]}
                     </button>
-                  ))}
+                  )})}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {facilityOptions.map((f) => (
@@ -317,15 +344,33 @@ function FindHostelsPage() {
                   <option value="price-low">Price: Low to High</option>
                   <option value="price-high">Price: High to Low</option>
                   <option value="rating">Highest Rating</option>
-                  <option value="reviews">Most Reviews</option>
                 </select>
               </div>
             </div>
 
-            {filteredHostels.length > 0 ? (
+            {isLoading ? (
+              <div className="flex flex-col items-center justify-center py-20 bg-white rounded-xl border border-teal-100">
+                <Loader className="w-10 h-10 text-teal-600 animate-spin mb-3" />
+                <p className="text-teal-600 font-medium">Loading hostels...</p>
+              </div>
+            ) : error ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center bg-white rounded-xl border border-teal-100">
+                <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4">
+                  <SearchX className="w-8 h-8 text-red-400" />
+                </div>
+                <h3 className="text-lg font-semibold text-red-800 mb-2">Error loading hostels</h3>
+                <p className="text-sm text-red-600 max-w-md mb-4">{error}</p>
+                <button
+                  onClick={() => window.location.reload()}
+                  className="px-5 py-2 text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 rounded-lg transition-colors"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : filteredHostels.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {filteredHostels.map((hostel) => (
-                  <HostelCard key={hostel.id} hostel={hostel} />
+                  <HostelCard key={hostel._id} hostel={hostel} />
                 ))}
               </div>
             ) : (
@@ -335,7 +380,7 @@ function FindHostelsPage() {
                 </div>
                 <h3 className="text-lg font-semibold text-teal-800 mb-2">No hostels found</h3>
                 <p className="text-sm text-teal-500 max-w-md mb-4">
-                  Try changing your filters or searching for a different university or city.
+                  Try changing your filters or searching for a different city.
                 </p>
                 <button
                   onClick={clearFilters}
