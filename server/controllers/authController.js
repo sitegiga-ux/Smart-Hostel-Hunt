@@ -44,7 +44,7 @@ export const register = async (req, res) => {
       role: role || 'student',
       gender: role === 'student' ? gender : undefined,
       university: role === 'student' ? university : undefined,
-      isVerified: true // 👈 Explicitly set
+      isVerified: false // 👈 Explicitly set
     });
 
     const token = generateToken(user._id);

@@ -38,8 +38,15 @@ function RegisterPage() {
 
     setLoading(true)
     setTimeout(() => {
+      // Simulate successful registration - store mock user data
+      const mockUser = {
+        name: formData.fullName,
+        email: formData.email,
+        role: role === 'owner' ? 'hostelOwner' : 'student',
+      }
+      localStorage.setItem('user', JSON.stringify(mockUser))
       setLoading(false)
-      navigate('/login')
+      navigate(role === 'owner' ? '/owner-dashboard' : '/')
     }, 1200)
   }
 
