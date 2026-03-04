@@ -19,8 +19,8 @@ function FilterBar({ filters = {}, setFilters = () => {}, onClear = () => {} }) 
 
   const genderOptions = [
     { label: "All", value: "" },
-    { label: "Boys", value: "Boys" },
-    { label: "Girls", value: "Girls" },
+    { label: "Boys", value: "male" },
+    { label: "Girls", value: "female" },
   ]
 
   const facilityOptions = [

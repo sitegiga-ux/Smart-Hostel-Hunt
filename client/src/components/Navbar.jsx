@@ -1,12 +1,31 @@
 import React, { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { Menu, X, Building2, Search } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Menu, X, Building2, Search, LogOut, User } from 'lucide-react'
+import { useAuth } from '../hooks/useAuth'
 
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
+  const navigate = useNavigate()
+  const { isAuthenticated, user, logout } = useAuth()
 
   const isActive = (path) => location.pathname === path
+
+  const handleLogout = async () => {
+    await logout()
+    navigate('/')
+    setMenuOpen(false)
+  }
+
+  const getDashboardLink = () => {
+    if (!isAuthenticated) return null
+    if (user?.role === 'owner') return '/owner-dashboard'
+    if (user?.role === 'admin') return '/admin'
+    if (user?.role === 'student') return '/bookings'
+    return null
+  }
+
+  const dashboardLink = getDashboardLink()
 
   return (
     <header className="bg-white border-b border-teal-100 sticky top-0 z-50">
@@ -39,31 +58,51 @@ function Navbar() {
               <Search className="w-3.5 h-3.5" />
               Find Hostels
             </Link>
-            <Link
-              to="/owner-dashboard"
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                isActive('/owner-dashboard') ? 'bg-teal-50 text-teal-700' : 'text-teal-600 hover:bg-teal-50'
-              }`}
-            >
-              Owner Dashboard
-            </Link>
+            {isAuthenticated && dashboardLink && (
+              <Link
+                to={dashboardLink}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  isActive(dashboardLink) ? 'bg-teal-50 text-teal-700' : 'text-teal-600 hover:bg-teal-50'
+                }`}
+              >
+                {user?.role === 'owner' ? 'Dashboard' : user?.role === 'admin' ? 'Admin' : 'Bookings'}
+              </Link>
+            )}
           </nav>
 
           <div className="hidden md:flex items-center gap-3">
-            <Link
-              to="/login"
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                isActive('/login') ? 'bg-teal-50 text-teal-700' : 'text-teal-700 hover:bg-teal-50'
-              }`}
-            >
-              Login
-            </Link>
-            <Link
-              to="/register"
-              className="px-5 py-2 text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 rounded-lg transition-colors"
-            >
-              Register
-            </Link>
+            {isAuthenticated ? (
+              <>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-teal-50 rounded-lg">
+                  <User className="w-4 h-4 text-teal-600" />
+                  <span className="text-sm font-medium text-teal-700 capitalize">{user?.name}</span>
+                </div>
+                <button
+                  onClick={handleLogout}
+                  className="px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors flex items-center gap-1.5"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
+                    isActive('/login') ? 'bg-teal-50 text-teal-700' : 'text-teal-700 hover:bg-teal-50'
+                  }`}
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/register"
+                  className="px-5 py-2 text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 rounded-lg transition-colors"
+                >
+                  Register
+                </Link>
+              </>
+            )}
           </div>
 
           <button
@@ -97,30 +136,59 @@ function Navbar() {
             >
               Find Hostels
             </Link>
-            <Link
-              to="/owner-dashboard"
-              className={`px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                isActive('/owner-dashboard') ? 'bg-teal-50 text-teal-700' : 'text-teal-700 hover:bg-teal-50'
-              }`}
-              onClick={() => setMenuOpen(false)}
-            >
-              Owner Dashboard
-            </Link>
+            {isAuthenticated && dashboardLink && (
+              <Link
+                to={dashboardLink}
+                className={`px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  isActive(dashboardLink) ? 'bg-teal-50 text-teal-700' : 'text-teal-700 hover:bg-teal-50'
+                }`}
+                onClick={() => setMenuOpen(false)}
+              >
+                {user?.role === 'owner' ? 'Dashboard' : user?.role === 'admin' ? 'Admin' : 'Bookings'}
+              </Link>
+            )}
+            {isAuthenticated && user?.role === 'owner' && (
+              <Link
+                to="/create-hostel"
+                className={`px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  isActive('/create-hostel') ? 'bg-teal-50 text-teal-700' : 'text-teal-700 hover:bg-teal-50'
+                }`}
+                onClick={() => setMenuOpen(false)}
+              >
+                Create Hostel
+              </Link>
+            )}
             <hr className="border-teal-100 my-2" />
-            <Link
-              to="/login"
-              className="px-4 py-2.5 text-sm font-medium text-teal-700 hover:bg-teal-50 rounded-lg"
-              onClick={() => setMenuOpen(false)}
-            >
-              Login
-            </Link>
-            <Link
-              to="/register"
-              className="px-4 py-2.5 text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 rounded-lg text-center"
-              onClick={() => setMenuOpen(false)}
-            >
-              Register
-            </Link>
+            {isAuthenticated ? (
+              <>
+                <div className="px-4 py-2.5 text-sm font-medium text-teal-700 capitalize">
+                  {user?.name}
+                </div>
+                <button
+                  onClick={handleLogout}
+                  className="w-full text-left px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg"
+                >
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="px-4 py-2.5 text-sm font-medium text-teal-700 hover:bg-teal-50 rounded-lg"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/register"
+                  className="px-4 py-2.5 text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 rounded-lg text-center"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  Register
+                </Link>
+              </>
+            )}
           </nav>
         </div>
       )}

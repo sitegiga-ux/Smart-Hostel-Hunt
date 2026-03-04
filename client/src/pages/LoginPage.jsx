@@ -1,18 +1,19 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Building2, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react'
+import { useAuth } from '../hooks/useAuth'
 
 function LoginPage() {
   const navigate = useNavigate()
+  const { login, isLoading } = useAuth()
   const [showPassword, setShowPassword] = useState(false)
   const [formData, setFormData] = useState({
     email: '',
     password: '',
   })
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
 
@@ -21,11 +22,21 @@ function LoginPage() {
       return
     }
 
-    setLoading(true)
-    setTimeout(() => {
-      setLoading(false)
-      navigate('/')
-    }, 1200)
+    const result = await login(formData.email, formData.password)
+    
+    if (result.success) {
+      // Redirect to appropriate dashboard based on role
+      const role = result.user?.role
+      if (role === 'admin') {
+        navigate('/admin')
+      } else if (role === 'owner') {
+        navigate('/owner-dashboard')
+      } else {
+        navigate('/')
+      }
+    } else {
+      setError(result.error)
+    }
   }
 
   return (
@@ -154,10 +165,10 @@ function LoginPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={isLoading}
               className="w-full py-3.5 bg-teal-600 hover:bg-teal-700 disabled:bg-teal-400 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
             >
-              {loading ? (
+              {isLoading ? (
                 <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
                 <>

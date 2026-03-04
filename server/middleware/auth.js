@@ -4,11 +4,17 @@ import User  from '../models/User.js';
 export const protect = async (req, res, next) => {
   let token;
 
+  // Check Authorization header first (for API testing tools like Postman)
   if (
     req.headers.authorization &&
     req.headers.authorization.startsWith('Bearer ')
   ) {
     token = req.headers.authorization.split(' ')[1];
+  }
+  
+  // Otherwise check cookies (primary for browsers)
+  if (!token && req.cookies.token) {
+    token = req.cookies.token;
   }
 
   if (!token) {

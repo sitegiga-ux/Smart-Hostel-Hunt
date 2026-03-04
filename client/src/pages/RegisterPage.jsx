@@ -1,27 +1,29 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Building2, Mail, Lock, Eye, EyeOff, ArrowRight, User, Phone, GraduationCap } from 'lucide-react'
+import { useAuth } from '../hooks/useAuth'
 
 function RegisterPage() {
   const navigate = useNavigate()
+  const { register, isLoading } = useAuth()
   const [showPassword, setShowPassword] = useState(false)
   const [role, setRole] = useState('student')
   const [formData, setFormData] = useState({
-    fullName: '',
+    name: '',
     email: '',
     phone: '',
     university: '',
+    gender: 'male',
     password: '',
     confirmPassword: '',
   })
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
 
-    if (!formData.fullName || !formData.email || !formData.password || !formData.confirmPassword) {
+    if (!formData.name || !formData.email || !formData.phone || !formData.password || !formData.confirmPassword) {
       setError('Please fill in all required fields.')
       return
     }
@@ -36,6 +38,7 @@ function RegisterPage() {
       return
     }
 
+<<<<<<< HEAD
     setLoading(true)
     setTimeout(() => {
       // Simulate successful registration - store mock user data
@@ -48,6 +51,35 @@ function RegisterPage() {
       setLoading(false)
       navigate(role === 'owner' ? '/owner-dashboard' : '/')
     }, 1200)
+=======
+    if (role === 'student' && !formData.university) {
+      setError('Please select your university.')
+      return
+    }
+
+    // Prepare payload for API
+    const payload = {
+      name: formData.name,
+      email: formData.email,
+      phone: formData.phone,
+      password: formData.password,
+      role,
+    }
+
+    if (role === 'student') {
+      payload.university = formData.university
+      payload.gender = formData.gender
+    }
+
+    const result = await register(payload)
+
+    if (result.success) {
+      // Show success and redirect to verify email page
+      navigate('/verify-email', { state: { email: formData.email } })
+    } else {
+      setError(result.error)
+    }
+>>>>>>> naeem-work
   }
 
   return (
@@ -161,8 +193,8 @@ function RegisterPage() {
                 <input
                   type="text"
                   placeholder="Muhammad Ahmed"
-                  value={formData.fullName}
-                  onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   className="w-full pl-11 pr-4 py-3 border border-teal-200 rounded-xl text-sm text-teal-800 placeholder-teal-300 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent bg-white transition-all"
                 />
               </div>
@@ -266,10 +298,10 @@ function RegisterPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={isLoading}
               className="w-full py-3.5 bg-teal-600 hover:bg-teal-700 disabled:bg-teal-400 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
             >
-              {loading ? (
+              {isLoading ? (
                 <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
                 <>
