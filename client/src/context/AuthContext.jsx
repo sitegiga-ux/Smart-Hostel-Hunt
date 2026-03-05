@@ -168,11 +168,17 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
-  const verifyEmail = useCallback(async (token) => {
+  // accept either a code/email pair for the new code-based verification
+  const verifyEmail = useCallback(async ({ code, email } = {}) => {
     dispatch({ type: 'SET_LOADING', payload: true });
 
+    if (!code || !email) {
+      dispatch({ type: 'SET_LOADING', payload: false });
+      return { success: false, error: 'Code and email are required' };
+    }
+
     try {
-      const { data } = await auth.verifyEmail({ token });
+      const { data } = await auth.verifyEmail({ code, email });
       dispatch({ type: 'SET_LOADING', payload: false });
       return { success: true, message: data.message };
     } catch (error) {
@@ -187,7 +193,7 @@ export const AuthProvider = ({ children }) => {
   const resendVerification = useCallback(async (email) => {
     try {
       const { data } = await auth.resendVerification({ email });
-      return { success: true, message: data.message, token: data.token };
+      return { success: true, message: data.message };
     } catch (error) {
       const errorMessage =
         error.response?.data?.message ||

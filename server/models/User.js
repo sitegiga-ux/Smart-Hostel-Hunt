@@ -43,10 +43,10 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
-    // 👇 NEW: Email verification fields
-    emailVerificationToken: String,
-    emailVerificationExpires: Date,
-    // 👇 NEW: Password reset fields
+    // 👇 Email verification code fields (6-digit code)
+    verificationCode: String,
+    verificationCodeExpires: Date,
+    // 👇 Password reset fields
     passwordResetToken: String,
     passwordResetExpires: Date,
   },
@@ -68,15 +68,12 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-// Generate email verification token
-userSchema.methods.generateEmailVerificationToken = function () {
-  const verificationToken = crypto.randomBytes(32).toString('hex');
-  this.emailVerificationToken = crypto
-    .createHash('sha256')
-    .update(verificationToken)
-    .digest('hex');
-  this.emailVerificationExpires = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
-  return verificationToken;
+// Generate 4-digit verification code
+userSchema.methods.generateVerificationCode = function () {
+  const code = Math.floor(1000 + Math.random() * 9000).toString();
+  this.verificationCode = code;
+  this.verificationCodeExpires = Date.now() + 15 * 60 * 1000; // 15 minutes
+  return code;
 };
 
 // Generate password reset token

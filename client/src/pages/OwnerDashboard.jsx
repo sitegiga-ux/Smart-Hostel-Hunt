@@ -48,8 +48,9 @@ function OwnerDashboard() {
   const fetchHostels = async () => {
     try {
       setLoading(prev => ({ ...prev, hostels: true }))
-      const response = await api.hostels.getMyHostels()
-      let data = response.data?.data || response.data || []
+      const response = await api.hostels.getMyHostels();
+      let data = response.data?.hostels || response.data || []
+      console.log('Fetch hostels response:', data)
       if (!Array.isArray(data)) data = []
       setHostelList(data)
       setErrors(prev => ({ ...prev, hostels: null }))
@@ -414,13 +415,10 @@ function OwnerDashboard() {
                           <p className="text-sm text-teal-500 mb-2 truncate">{hostel.address || hostel.city}</p>
                           <div className="flex flex-wrap gap-2 mb-3">
                             <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded">
-                              {hostel.totalBeds || 0} Beds
-                            </span>
-                            <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded">
                               {hostel.genderPolicy || 'Mixed'}
                             </span>
                             <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded">
-                              PKR {hostel.rentRange?.min || hostel.rent || 'N/A'} - {hostel.rentRange?.max || 'N/A'}
+                              PKR {hostel.minRent} - {hostel.maxRent || 'N/A'}
                             </span>
                           </div>
                           <div className="flex gap-2 flex-wrap">

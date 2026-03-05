@@ -51,26 +51,42 @@ function CreateHostelPage() {
       return
     }
 
+    if (formData.facilities.length === 0) {
+      setError('Please select at least one facility')
+      return
+    }
+
     try {
       setIsLoading(true)
       
-      // TODO: Upload images to Cloudinary and get URLs
-      const imageUrls = []
-      
-      const hostelData = {
-        ...formData,
-        minRent: Number(formData.minRent),
-        maxRent: Number(formData.maxRent),
-        images: imageUrls
-      }
+      // Create FormData for multipart form submission
+      const form = new FormData()
+      form.append('name', formData.name)
+      form.append('city', formData.city)
+      form.append('address', formData.address)
+      form.append('minRent', Number(formData.minRent))
+      form.append('maxRent', Number(formData.maxRent))
+      form.append('genderPolicy', formData.genderPolicy)
+      form.append('facilities', JSON.stringify(formData.facilities))
 
-      const { data } = await api.create(hostelData)
+      // Add each image file to the FormData
+      images.forEach((img, idx) => {
+        form.append(`images`, img)
+      })
+
+      console.log('Submitting hostel with FormData')
+
+      // Create request with proper headers for multipart/form-data
+      const { data } = await api.create(form)
       
       if (data.success) {
-        navigate(`/hostel/${data.hostel._id}`, { replace: true })
+        setError('')
+        alert('Hostel created successfully!')
+        navigate('/owner-dashboard', { replace: true })
       }
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create hostel')
+      console.error('Create hostel error:', err)
     } finally {
       setIsLoading(false)
     }

@@ -12,8 +12,10 @@ const API = axios.create({
 // Request interceptor for debugging and adding custom headers if needed
 API.interceptors.request.use(
   (config) => {
-    // Add any custom headers here if needed
-    // Example: const token = localStorage.getItem('token');
+    // If data is FormData, let browser set Content-Type with boundary
+    if (config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
+    }
     return config;
   },
   (error) => {

@@ -8,7 +8,6 @@ export const createHostel = async (req, res) => {
       name, city, address, minRent, maxRent, genderPolicy, facilities,
       imageUrls // 👈 Cloudinary URLs from middleware
     } = req.body;
-
     // Validation
     if (!name) return res.status(400).json({ success: false, message: 'Name is required' });
     if (!city) return res.status(400).json({ success: false, message: 'City is required' });
@@ -18,8 +17,10 @@ export const createHostel = async (req, res) => {
     if (!genderPolicy || !['male', 'female', 'both'].includes(genderPolicy.toLowerCase())) {
       return res.status(400).json({ success: false, message: 'Valid genderPolicy required: male/female/both' });
     }
-    if (!Array.isArray(facilities) || facilities.length === 0) {
-      return res.status(400).json({ success: false, message: 'At least one facility is required' });
+    const parsedfacilities = Array.isArray(facilities) ? facilities : JSON.parse(facilities || '[]');
+   
+    if(parsedfacilities.some(fac => typeof fac !== 'string')) {
+      return res.status(400).json({ success: false, message: 'Facilities must be an array of strings' });
     }
 
     const hostel = await Hostel.create({
@@ -30,7 +31,7 @@ export const createHostel = async (req, res) => {
       minRent,
       maxRent,
       genderPolicy: genderPolicy.toLowerCase(),
-      facilities,
+      facilities: parsedfacilities,
       images: imageUrls || [] // 👈 Add images from Cloudinary
     });
 

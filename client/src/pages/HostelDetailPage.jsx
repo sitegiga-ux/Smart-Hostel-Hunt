@@ -317,7 +317,7 @@ function HostelDetailPage() {
             <div className="bg-white rounded-xl border border-teal-100 p-6 sticky top-24">
               <div className="mb-4">
                 <div className="flex items-baseline gap-1 mb-1">
-                  <span className="text-2xl font-bold text-teal-700">PKR {hostel?.rent?.toLocaleString()}</span>
+                  <span className="text-2xl font-bold text-teal-700">PKR {hostel?.maxRent?.toLocaleString()}</span>
                   <span className="text-sm text-teal-500">/ month</span>
                 </div>
                 <p className="text-xs text-teal-400">Range: PKR {hostel?.rentRange}</p>
