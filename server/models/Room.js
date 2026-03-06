@@ -48,11 +48,7 @@ const roomSchema = new mongoose.Schema(
       type: String,
       enum: ['available', 'occupied', 'maintenance'],
       default: 'available',
-    },
-    images: [{
-      type: String,
-      default: []
-    }]
+    }
   },
   { 
     timestamps: true,

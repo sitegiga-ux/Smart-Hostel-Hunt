@@ -70,6 +70,7 @@ export const hostels = {
   getMyHostels: () => API.get('/api/hostels/my'),
   create: (data) => API.post('/api/hostels', data),
   update: (id, data) => API.put(`/api/hostels/${id}`, data),
+  delete: (id) => API.delete(`/api/hostels/${id}`),
 
   // Admin endpoints
   getPending: () => API.get('/api/hostels/pending'),
@@ -82,6 +83,7 @@ export const rooms = {
   getById: (id) => API.get(`/api/rooms/${id}`),
   create: (data) => API.post('/api/rooms', data),
   update: (id, data) => API.put(`/api/rooms/${id}`, data),
+  delete: (id) => API.delete(`/api/rooms/${id}`),
 };
 
 // ============ BOOKING ENDPOINTS ============

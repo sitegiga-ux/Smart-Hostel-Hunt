@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import Navbar from '../components/Navbar.jsx'
 import Footer from '../components/Footer.jsx'
+import RoomCard from '../components/RoomCard.jsx'
 import { hostels as api, rooms as roomsAPI } from '../services/api.js'
 import {
   ArrowLeft, Star, MapPin, BadgeCheck, Wifi, Wind, Zap, Shield,
@@ -31,15 +32,6 @@ function HostelDetailPage() {
   const [error, setError] = useState('')
 
   const [currentImage, setCurrentImage] = useState(0)
-  const [showBookingModal, setShowBookingModal] = useState(false)
-  const [bookingData, setBookingData] = useState({
-    checkIn: '',
-    roomType: '',
-    duration: '1',
-    notes: '',
-  })
-  const [paymentScreenshot, setPaymentScreenshot] = useState(null)
-  const [bookingStep, setBookingStep] = useState('form')
 
   useEffect(() => {
     const fetchHostel = async () => {
@@ -113,15 +105,6 @@ function HostelDetailPage() {
     if (images.length > 0) {
       setCurrentImage((prev) => (prev - 1 + images.length) % images.length)
     }
-  }
-
-  const handleBookingSubmit = (e) => {
-    e.preventDefault()
-    setBookingStep('payment')
-  }
-
-  const handlePaymentSubmit = () => {
-    setBookingStep('success')
   }
 
   return (
@@ -310,9 +293,26 @@ function HostelDetailPage() {
                 </p>
               </div>
             </div>
+
+            {/* Available Rooms */}
+            <div className="bg-white rounded-xl border border-teal-100 p-6">
+              <h3 className="text-base font-bold text-teal-900 mb-4">Available Rooms</h3>
+              {rooms && rooms.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {rooms.map(room => (
+                    <RoomCard key={room._id} room={room} hostelId={id} />
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <Building2 className="w-12 h-12 text-teal-200 mx-auto mb-2" />
+                  <p className="text-sm text-teal-600">No rooms available at the moment</p>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Right Sidebar - Booking */}
+          {/* Right Sidebar - Info */}
           <div className="lg:col-span-1">
             <div className="bg-white rounded-xl border border-teal-100 p-6 sticky top-24">
               <div className="mb-4">
@@ -344,24 +344,6 @@ function HostelDetailPage() {
 
               <hr className="border-teal-100 my-4" />
 
-              <div className="mb-4">
-                <p className="text-xs font-semibold text-teal-600 mb-2">Room Types Available</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {hostel?.roomTypes?.map((type) => (
-                    <span key={type} className="bg-teal-50 text-teal-600 text-xs px-2.5 py-1 rounded-md">
-                      {type}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                onClick={() => setShowBookingModal(true)}
-                className="w-full py-3 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg transition-colors mb-3"
-              >
-                Request Booking
-              </button>
-
               <a
                 href={`https://wa.me/92${hostel?.ownerPhone?.replace(/^0/, '').replace(/-/g, '')}`}
                 target="_blank"
@@ -375,194 +357,6 @@ function HostelDetailPage() {
           </div>
         </div>
       </main>
-
-      {/* Booking Modal */}
-      {showBookingModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-teal-100 px-6 py-4 flex items-center justify-between rounded-t-2xl">
-              <h3 className="text-lg font-bold text-teal-900">
-                {bookingStep === 'form' && 'Request Booking'}
-                {bookingStep === 'payment' && 'Manual Payment'}
-                {bookingStep === 'success' && 'Booking Submitted'}
-              </h3>
-              <button
-                onClick={() => { setShowBookingModal(false); setBookingStep('form') }}
-                className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-teal-50 transition-colors"
-                aria-label="Close modal"
-              >
-                <X className="w-5 h-5 text-teal-500" />
-              </button>
-            </div>
-
-            <div className="p-6">
-              {bookingStep === 'form' && (
-                <form onSubmit={handleBookingSubmit} className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-teal-700 mb-1.5">Check-in Date</label>
-                    <div className="relative">
-                      <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-teal-400" />
-                      <input
-                        type="date"
-                        required
-                        value={bookingData.checkIn}
-                        onChange={(e) => setBookingData({ ...bookingData, checkIn: e.target.value })}
-                        className="w-full pl-10 pr-3 py-2.5 border border-teal-200 rounded-lg text-sm text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-teal-700 mb-1.5">Room Type</label>
-                    <div className="relative">
-                      <BedDouble className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-teal-400" />
-                      <select
-                        required
-                        value={bookingData.roomType}
-                        onChange={(e) => setBookingData({ ...bookingData, roomType: e.target.value })}
-                        className="w-full pl-10 pr-3 py-2.5 border border-teal-200 rounded-lg text-sm text-teal-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                      >
-                        <option value="">Select room type</option>
-                        {rooms && rooms.length > 0 ? (
-                          rooms.map((room) => (
-                            <option key={room._id} value={room.roomType}>{room.roomType}</option>
-                          ))
-                        ) : (
-                          <option disabled>No rooms available</option>
-                        )}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-teal-700 mb-1.5">Duration (months)</label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="12"
-                      required
-                      value={bookingData.duration}
-                      onChange={(e) => setBookingData({ ...bookingData, duration: e.target.value })}
-                      className="w-full px-3 py-2.5 border border-teal-200 rounded-lg text-sm text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-teal-700 mb-1.5">Notes (optional)</label>
-                    <textarea
-                      rows="3"
-                      value={bookingData.notes}
-                      onChange={(e) => setBookingData({ ...bookingData, notes: e.target.value })}
-                      className="w-full px-3 py-2.5 border border-teal-200 rounded-lg text-sm text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent resize-none"
-                      placeholder="Any special requirements..."
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="w-full py-3 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg transition-colors"
-                  >
-                    Continue to Payment
-                  </button>
-                </form>
-              )}
-
-              {bookingStep === 'payment' && (
-                <div className="space-y-5">
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
-                    <h4 className="text-sm font-semibold text-amber-800 mb-2">Owner Account Details</h4>
-                    <p className="text-sm text-amber-700 font-mono bg-amber-100 px-3 py-2 rounded">
-                      {hostel.owner?.email || hostel.owner?.phone || 'Owner contact not available'}
-                    </p>
-                    <p className="text-xs text-amber-600 mt-2">
-                      Please send the first month rent of PKR {(hostel.minRent ?? hostel.maxRent ?? 0).toLocaleString()} to the above account. Then upload your payment screenshot below.
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-teal-700 mb-2">Upload Payment Screenshot</label>
-                    <div className="border-2 border-dashed border-teal-200 rounded-lg p-6 text-center hover:border-teal-400 transition-colors cursor-pointer">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => setPaymentScreenshot(e.target.files[0])}
-                        className="hidden"
-                        id="payment-upload"
-                      />
-                      <label htmlFor="payment-upload" className="cursor-pointer">
-                        <Upload className="w-8 h-8 text-teal-300 mx-auto mb-2" />
-                        {paymentScreenshot ? (
-                          <p className="text-sm text-teal-700 font-medium">{paymentScreenshot.name}</p>
-                        ) : (
-                          <>
-                            <p className="text-sm text-teal-600 font-medium">Click to upload screenshot</p>
-                            <p className="text-xs text-teal-400 mt-1">PNG, JPG up to 5MB</p>
-                          </>
-                        )}
-                      </label>
-                    </div>
-                  </div>
-
-                  <div className="bg-teal-50 rounded-lg p-4">
-                    <h4 className="text-sm font-semibold text-teal-700 mb-2">Booking Summary</h4>
-                    <div className="space-y-1.5 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-teal-500">Hostel</span>
-                        <span className="text-teal-700 font-medium">{hostel.name}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-teal-500">Room Type</span>
-                        <span className="text-teal-700 font-medium">{bookingData.roomType}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-teal-500">Check-in</span>
-                        <span className="text-teal-700 font-medium">{bookingData.checkIn}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-teal-500">Duration</span>
-                        <span className="text-teal-700 font-medium">{bookingData.duration} month(s)</span>
-                      </div>
-                      <hr className="border-teal-100 my-1" />
-                      <div className="flex justify-between font-semibold">
-                        <span className="text-teal-600">First Month Rent</span>
-                        <span className="text-teal-800">PKR {hostel.rent.toLocaleString()}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={handlePaymentSubmit}
-                    className="w-full py-3 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg transition-colors"
-                  >
-                    Submit Booking Request
-                  </button>
-                </div>
-              )}
-
-              {bookingStep === 'success' && (
-                <div className="text-center py-6">
-                  <div className="w-16 h-16 bg-teal-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <BadgeCheck className="w-8 h-8 text-teal-600" />
-                  </div>
-                  <h4 className="text-lg font-bold text-teal-900 mb-2">Booking Request Sent!</h4>
-                  <p className="text-sm text-teal-600 max-w-sm mx-auto mb-1">
-                    Your booking request has been submitted to the hostel owner. You will be notified once the owner approves your booking.
-                  </p>
-                  <p className="text-xs text-teal-400 mb-6">
-                    Payment proof is pending owner verification.
-                  </p>
-                  <button
-                    onClick={() => { setShowBookingModal(false); setBookingStep('form') }}
-                    className="px-6 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium rounded-lg transition-colors"
-                  >
-                    Done
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       <Footer />
     </div>
