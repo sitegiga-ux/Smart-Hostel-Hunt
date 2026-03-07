@@ -38,7 +38,7 @@ function RegisterPage() {
       return
     }
 
-<<<<<<< HEAD
+
     setLoading(true)
     setTimeout(() => {
       // Simulate successful registration - store mock user data
@@ -51,7 +51,7 @@ function RegisterPage() {
       setLoading(false)
       navigate(role === 'owner' ? '/owner-dashboard' : '/')
     }, 1200)
-=======
+
     if (role === 'student' && !formData.university) {
       setError('Please select your university.')
       return
@@ -79,7 +79,7 @@ function RegisterPage() {
     } else {
       setError(result.error)
     }
->>>>>>> naeem-work
+
   }
 
   return (
