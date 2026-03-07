@@ -12,8 +12,10 @@ const API = axios.create({
 // Request interceptor for debugging and adding custom headers if needed
 API.interceptors.request.use(
   (config) => {
-    // Add any custom headers here if needed
-    // Example: const token = localStorage.getItem('token');
+    // If data is FormData, let browser set Content-Type with boundary
+    if (config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
+    }
     return config;
   },
   (error) => {
@@ -68,6 +70,7 @@ export const hostels = {
   getMyHostels: () => API.get('/api/hostels/my'),
   create: (data) => API.post('/api/hostels', data),
   update: (id, data) => API.put(`/api/hostels/${id}`, data),
+  delete: (id) => API.delete(`/api/hostels/${id}`),
 
   // Admin endpoints
   getPending: () => API.get('/api/hostels/pending'),
@@ -80,6 +83,7 @@ export const rooms = {
   getById: (id) => API.get(`/api/rooms/${id}`),
   create: (data) => API.post('/api/rooms', data),
   update: (id, data) => API.put(`/api/rooms/${id}`, data),
+  delete: (id) => API.delete(`/api/rooms/${id}`),
 };
 
 // ============ BOOKING ENDPOINTS ============

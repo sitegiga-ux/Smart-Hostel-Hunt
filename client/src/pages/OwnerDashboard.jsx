@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import {
   Building2, LayoutDashboard, Home, CalendarCheck, Users,
   BedDouble, UserCheck, Clock, Menu, LogOut, AlertCircle, 
-  CheckCircle2, XCircle, Pencil, Trash2, Plus, Loader, TrendingUp, DollarSign
+  CheckCircle2, XCircle, Pencil, Trash2, Plus, Loader, TrendingUp, DollarSign,
+  Edit2
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
 import * as api from '../services/api.js'
@@ -48,8 +49,9 @@ function OwnerDashboard() {
   const fetchHostels = async () => {
     try {
       setLoading(prev => ({ ...prev, hostels: true }))
-      const response = await api.hostels.getMyHostels()
-      let data = response.data?.data || response.data || []
+      const response = await api.hostels.getMyHostels();
+      let data = response.data?.hostels || response.data || []
+      console.log('Fetch hostels response:', data)
       if (!Array.isArray(data)) data = []
       setHostelList(data)
       setErrors(prev => ({ ...prev, hostels: null }))
@@ -138,6 +140,7 @@ function OwnerDashboard() {
   const sidebarLinks = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'hostels', label: 'My Hostels', icon: Home },
+    { id: 'rooms', label: 'Manage Rooms', icon: BedDouble },
     { id: 'bookings', label: 'Booking Requests', icon: CalendarCheck },
     { id: 'records', label: 'Student Records', icon: Users },
   ]
@@ -414,13 +417,10 @@ function OwnerDashboard() {
                           <p className="text-sm text-teal-500 mb-2 truncate">{hostel.address || hostel.city}</p>
                           <div className="flex flex-wrap gap-2 mb-3">
                             <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded">
-                              {hostel.totalBeds || 0} Beds
-                            </span>
-                            <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded">
                               {hostel.genderPolicy || 'Mixed'}
                             </span>
                             <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded">
-                              PKR {hostel.rentRange?.min || hostel.rent || 'N/A'} - {hostel.rentRange?.max || 'N/A'}
+                              PKR {hostel.minRent} - {hostel.maxRent || 'N/A'}
                             </span>
                           </div>
                           <div className="flex gap-2 flex-wrap">
@@ -440,6 +440,48 @@ function OwnerDashboard() {
                             </button>
                           </div>
                         </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Manage Rooms Tab */}
+          {activeTab === 'rooms' && (
+            <div className="space-y-4 animate-in fade-in">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-sm text-teal-500">Add and manage rooms for your hostels</p>
+              </div>
+
+              {hostelList.length === 0 ? (
+                <div className="bg-white rounded-xl border border-teal-100 p-12 text-center">
+                  <BedDouble className="w-12 h-12 text-teal-200 mx-auto mb-3" />
+                  <p className="text-teal-600 font-medium">No hostels available</p>
+                  <Link
+                    to="/create-hostel"
+                    className="text-teal-600 hover:text-teal-700 text-sm font-medium mt-2 inline-block"
+                  >
+                    Create a hostel first to add rooms →
+                  </Link>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4">
+                  {hostelList.map((hostel) => (
+                    <div key={hostel._id} className="bg-white rounded-xl border border-teal-100 p-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <div>
+                          <h3 className="text-lg font-bold text-teal-900">{hostel.name}</h3>
+                          <p className="text-sm text-teal-500">{hostel.address || hostel.city}</p>
+                        </div>
+                        <Link
+                          to={`/rooms/${hostel._id}`}
+                          className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium rounded-lg transition-colors"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                          Manage Rooms
+                        </Link>
                       </div>
                     </div>
                   ))}

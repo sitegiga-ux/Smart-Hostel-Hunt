@@ -8,13 +8,22 @@ function VerifyEmailPage() {
   const location = useLocation()
   const { verifyEmail, resendVerification, isLoading } = useAuth()
   
-  const [email, setEmail] = useState(location.state?.email || '')
+  const [email, setEmail] = useState(location.state?.email || '');
+  const { user } = useAuth()
   const [verificationCode, setVerificationCode] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [resendLoading, setResendLoading] = useState(false)
   const [canResend, setCanResend] = useState(false)
   const [countdown, setCountdown] = useState(0)
+
+  // if the user is already verified according to context, skip this page
+  useEffect(() => {
+    if (user?.isVerified) {
+      setSuccess('Email already verified. Redirecting to login...')
+      setTimeout(() => navigate('/login'), 2000)
+    }
+  }, [user, navigate]);
 
   // Countdown timer for resend
   useEffect(() => {
@@ -31,15 +40,27 @@ function VerifyEmailPage() {
     setError('')
     setSuccess('')
 
+    if (!email) {
+      setError('Email is required to verify your account')
+      return
+    }
+
     if (!verificationCode) {
       setError('Please enter the verification code')
       return
     }
 
-    const result = await verifyEmail(verificationCode)
+    // pass both values so backend can double‑check or log
+    const result = await verifyEmail({ code: verificationCode, email })
     
     if (result.success) {
       setSuccess(result.message)
+      setTimeout(() => {
+        navigate('/login')
+      }, 2000)
+    } else if (result.error === 'Email already verified') {
+      // if somehow server thinks we're already verified (maybe from old record)
+      setSuccess('Your email is already verified. Redirecting to login...')
       setTimeout(() => {
         navigate('/login')
       }, 2000)
@@ -61,9 +82,12 @@ function VerifyEmailPage() {
 
     if (result.success) {
       setSuccess('Verification email sent! Check your inbox.')
-      setVerificationCode(result.token || '') // For testing
       setCanResend(false)
       setCountdown(60)
+    } else if (result.error === 'Email already verified') {
+      // if the backend says the account is already verified, let user know
+      setSuccess('Your email is already verified. Please log in.')
+      setTimeout(() => navigate('/login'), 2000)
     } else {
       setError(result.error)
     }
