@@ -50,7 +50,8 @@ const bookingSchema = new mongoose.Schema({
     type: String,
     enum: ['pending', 'paid', 'rejected'],
     default: 'pending'
-  }
+  },
+  cancellationReason: String
 }, {
   toJSON: { virtuals: true },
   toObject: { virtuals: true },

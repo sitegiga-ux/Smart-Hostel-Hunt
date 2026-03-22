@@ -294,3 +294,123 @@ export const updatePaymentStatus = async (req, res) => {
     res.status(500).json({ success: false, message: 'Server error' });
   }
 };
+
+// DELETE /api/bookings/:bookingId → Student cancels booking
+export const cancelBooking = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+    const { reason } = req.body;
+
+    const booking = await Booking.findOne({
+      _id: bookingId,
+      student: req.user._id
+    }).populate('room');
+
+    if (!booking) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Booking not found or unauthorized' 
+      });
+    }
+
+    // Cannot cancel if already cancelled or payment is confirmed
+    if (booking.status === 'cancelled') {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Booking is already cancelled' 
+      });
+    }
+
+    if (booking.paymentStatus === 'paid') {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Cannot cancel booking with confirmed payment. Contact owner for refund.' 
+      });
+    }
+
+    // ✅ Check cancellation deadline: Cannot cancel within 7 days of check-in date
+    const checkInDate = new Date(booking.checkInDate);
+    const sevenDaysFromNow = new Date();
+    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+
+    if (checkInDate <= sevenDaysFromNow) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot cancel booking within 7 days of check-in date. Contact the hostel owner for further assistance.'
+      });
+    }
+
+    // Use transaction for safety
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+      // Free up room occupancy
+      if (booking.room) {
+        await Room.findByIdAndUpdate(
+          booking.room._id, 
+          { $inc: { currentOccupancy: -1 } },
+          { session }
+        );
+      }
+
+      // Update booking status to cancelled
+      booking.status = 'cancelled';
+      booking.cancellationReason = reason || 'User requested cancellation';
+      await booking.save({ session });
+
+      await session.commitTransaction();
+      session.endSession();
+
+      res.json({ 
+        success: true, 
+        booking,
+        message: 'Booking cancelled successfully'
+      });
+    } catch (transactionErr) {
+      await session.abortTransaction();
+      session.endSession();
+      throw transactionErr;
+    }
+  } catch (err) {
+    console.error('Cancel booking error:', err);
+    res.status(500).json({ success: false, message: 'Server error while cancelling booking' });
+  }
+};
+
+// GET /api/bookings/:bookingId → Get booking details
+export const getBookingDetails = async (req, res) => {
+  try {
+    const booking = await Booking.findById(req.params.bookingId)
+      .populate('hostel')
+      .populate('room')
+      .populate('owner', 'name email phone')
+      .populate('student', 'name email phone university');
+
+    if (!booking) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Booking not found' 
+      });
+    }
+
+    // Check authorization - student can see his own, owner can see his
+    if (
+      booking.student._id.toString() !== req.user._id.toString() && 
+      booking.owner._id.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Unauthorized to view this booking' 
+      });
+    }
+
+    res.json({ 
+      success: true, 
+      booking 
+    });
+  } catch (err) {
+    console.error('Get booking details error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};

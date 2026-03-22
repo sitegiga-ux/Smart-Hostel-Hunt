@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import Navbar from '../components/Navbar.jsx'
 import Footer from '../components/Footer.jsx'
-import RoomCard from '../components/RoomCard.jsx'
 import { hostels as api, rooms as roomsAPI } from '../services/api.js'
 import {
   ArrowLeft, Star, MapPin, BadgeCheck, Wifi, Wind, Zap, Shield,
@@ -26,33 +25,56 @@ const facilityIcons = {
 
 function HostelDetailPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const [hostel, setHostel] = useState(null)
   const [rooms, setRooms] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   const [currentImage, setCurrentImage] = useState(0)
+  const [showBookingModal, setShowBookingModal] = useState(false)
+  const [bookingData, setBookingData] = useState({
+    roomId: '', // ✅ ADD: Store selected room ID
+    checkIn: '',
+    duration: '1',
+    notes: '',
+  })
+  const [bookingSubmitting, setBookingSubmitting] = useState(false) // ✅ ADD: Track submission
+  const [bookingMessage, setBookingMessage] = useState('') // ✅ ADD: Show messages
 
   useEffect(() => {
     const fetchHostel = async () => {
       try {
         setLoading(true)
+        console.log(`\n🏨 === LOADING HOSTEL DETAIL PAGE ===`);
+        console.log(`  Hostel ID: ${id}`);
+        
         const response = await api.getById(id)
+        console.log(`📨 Hostel API Response:`, response.data);
+        
         const hostelData = response.data?.hostel || response.data
+        console.log(`📦 Extracted Hostel Data:`, hostelData?.name, hostelData?._id);
+        
         setHostel(hostelData)
         setError('')
         
         // Fetch rooms for this hostel
         try {
+          console.log(`\n🛏️  Fetching rooms for hostel ${id}...`);
           const roomsResponse = await roomsAPI.getByHostel(id)
+          console.log(`📨 Rooms API Response:`, roomsResponse.data);
+          
           const roomsData = Array.isArray(roomsResponse.data) ? roomsResponse.data : roomsResponse.data?.rooms || []
+          console.log(`📦 Extracted Rooms Data: ${roomsData.length} rooms found`);
+          console.log(`Rooms:`, roomsData);
+          
           setRooms(roomsData)
         } catch (roomErr) {
-          console.log('Could not fetch rooms:', roomErr)
+          console.error('❌ Could not fetch rooms:', roomErr)
           setRooms([])
         }
       } catch (err) {
-        console.error('Error fetching hostel:', err)
+        console.error('❌ Error fetching hostel:', err)
         setError(err.response?.data?.message || 'Failed to load hostel details')
         setHostel(null)
         setRooms([])
@@ -104,6 +126,56 @@ function HostelDetailPage() {
     const images = hostel?.images || []
     if (images.length > 0) {
       setCurrentImage((prev) => (prev - 1 + images.length) % images.length)
+    }
+  }
+
+  const handleBookingSubmit = async (e) => {
+    e.preventDefault()
+    setBookingSubmitting(true)
+    setBookingMessage('')
+
+    try {
+      if (!bookingData.roomId) {
+        throw new Error('Please select a room')
+      }
+
+      console.log('📤 Submitting booking:', {
+        hostelId: id,
+        roomId: bookingData.roomId,
+        checkInDate: bookingData.checkIn,
+        durationMonths: bookingData.duration,
+        notes: bookingData.notes
+      })
+
+      const response = await (await import('../services/api.js')).bookings.create({
+        hostelId: id,
+        roomId: bookingData.roomId,
+        checkInDate: bookingData.checkIn,
+        durationMonths: Number(bookingData.duration),
+        notes: bookingData.notes
+      })
+
+      console.log('✅ Booking created:', response.data)
+      setBookingMessage('✅ Booking created successfully! Redirecting to payment...')
+      
+      // Navigate to payment page with booking details
+      setTimeout(() => {
+        navigate('/payment', {
+          state: {
+            bookingId: response.data.booking?._id,
+            hostel: hostel,
+            roomType: bookingData.roomType,
+            checkInDate: bookingData.checkIn,
+            duration: bookingData.duration,
+            booking: response.data.booking
+          }
+        })
+      }, 1000)
+    } catch (err) {
+      console.error('❌ Booking error:', err)
+      setBookingMessage(err.response?.data?.message || err.message || 'Failed to create booking')
+    } finally {
+      setBookingSubmitting(false)
     }
   }
 
@@ -217,7 +289,7 @@ function HostelDetailPage() {
             </div>
 
             {/* AI Review Summary */}
-            <div className="bg-gradient-to-br from-teal-50 to-teal-100/50 rounded-xl border border-teal-200 p-6">
+            <div className="bg-linear-to-br from-teal-50 to-teal-100/50 rounded-xl border border-teal-200 p-6">
               <div className="flex items-center gap-2 mb-3">
                 <div className="w-8 h-8 bg-teal-600 rounded-lg flex items-center justify-center">
                   <Sparkles className="w-4 h-4 text-white" />
@@ -230,6 +302,71 @@ function HostelDetailPage() {
               <p className="text-sm text-teal-700 leading-relaxed bg-white/60 rounded-lg p-4 border border-teal-100">
                 {hostel.aiSummary || 'No AI summary available yet.'}
               </p>
+            </div>
+
+            {/* Available Rooms */}
+            <div className="bg-white rounded-xl border border-teal-100 p-6">
+              <h3 className="text-base font-bold text-teal-900 mb-4">Available Rooms</h3>
+              {rooms && rooms.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {rooms.map((room) => (
+                    <div
+                      key={room._id}
+                      className="border border-teal-100 rounded-lg p-4 bg-teal-50/30 hover:bg-teal-50 transition-colors"
+                    >
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <h4 className="font-semibold text-teal-900">
+                            Room {room.roomNumber}
+                          </h4>
+                          <p className="text-xs text-teal-500 capitalize">
+                            {room.roomType || 'shared'} Room
+                          </p>
+                        </div>
+                        <span className="text-xs font-semibold px-2.5 py-1 bg-teal-100 text-teal-700 rounded-full">
+                          {room.capacity || 2} Beds
+                        </span>
+                      </div>
+
+                      <div className="space-y-2 mb-3">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-teal-600">Monthly Rent:</span>
+                          <span className="font-semibold text-teal-900">
+                            PKR {(room.monthlyRent || 0).toLocaleString()}
+                          </span>
+                        </div>
+                        {room.facilities && room.facilities.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {room.facilities.map((fac) => (
+                              <span
+                                key={fac}
+                                className="text-xs bg-teal-100 text-teal-700 px-2 py-0.5 rounded"
+                              >
+                                {fac}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        onClick={() => {
+                          setBookingData({ ...bookingData, roomId: room._id, roomType: room.roomType })
+                          setShowBookingModal(true)
+                        }}
+                        className="w-full py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium rounded-lg transition-colors"
+                      >
+                        Book This Room
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <BedDouble className="w-10 h-10 text-teal-200 mx-auto mb-2" />
+                  <p className="text-sm text-teal-500">No rooms currently available for this hostel</p>
+                </div>
+              )}
             </div>
 
             {/* Facilities */}
@@ -293,34 +430,17 @@ function HostelDetailPage() {
                 </p>
               </div>
             </div>
-
-            {/* Available Rooms */}
-            <div className="bg-white rounded-xl border border-teal-100 p-6">
-              <h3 className="text-base font-bold text-teal-900 mb-4">Available Rooms</h3>
-              {rooms && rooms.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {rooms.map(room => (
-                    <RoomCard key={room._id} room={room} hostelId={id} />
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-8">
-                  <Building2 className="w-12 h-12 text-teal-200 mx-auto mb-2" />
-                  <p className="text-sm text-teal-600">No rooms available at the moment</p>
-                </div>
-              )}
-            </div>
           </div>
 
-          {/* Right Sidebar - Info */}
+          {/* Right Sidebar - Booking */}
           <div className="lg:col-span-1">
             <div className="bg-white rounded-xl border border-teal-100 p-6 sticky top-24">
               <div className="mb-4">
                 <div className="flex items-baseline gap-1 mb-1">
-                  <span className="text-2xl font-bold text-teal-700">PKR {hostel?.maxRent?.toLocaleString()}</span>
+                  <span className="text-2xl font-bold text-teal-700">PKR {hostel?.minRent?.toLocaleString()}</span>
                   <span className="text-sm text-teal-500">/ month</span>
                 </div>
-                <p className="text-xs text-teal-400">Range: PKR {hostel?.rentRange}</p>
+                <p className="text-xs text-teal-400">Range: PKR {hostel?.minRent?.toLocaleString()} - {hostel?.maxRent?.toLocaleString()}</p>
               </div>
 
               <div className="space-y-3 mb-4">
@@ -337,12 +457,30 @@ function HostelDetailPage() {
                 {hostel.university && (
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-teal-500">University</span>
-                    <span className="font-medium text-teal-700 text-right max-w-[180px]">{hostel.university}</span>
+                    <span className="font-medium text-teal-700 text-right max-w-45">{hostel.university}</span>
                   </div>
                 )}
               </div>
 
               <hr className="border-teal-100 my-4" />
+
+              <div className="mb-4">
+                <p className="text-xs font-semibold text-teal-600 mb-2">Room Types Available</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {hostel?.roomTypes?.map((type) => (
+                    <span key={type} className="bg-teal-50 text-teal-600 text-xs px-2.5 py-1 rounded-md">
+                      {type}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                onClick={() => setShowBookingModal(true)}
+                className="w-full py-3 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg transition-colors mb-3"
+              >
+                Request Booking
+              </button>
 
               <a
                 href={`https://wa.me/92${hostel?.ownerPhone?.replace(/^0/, '').replace(/-/g, '')}`}
@@ -357,6 +495,119 @@ function HostelDetailPage() {
           </div>
         </div>
       </main>
+
+      {/* Booking Modal */}
+      {showBookingModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white border-b border-teal-100 px-6 py-4 flex items-center justify-between rounded-t-2xl">
+              <h3 className="text-lg font-bold text-teal-900">
+                Request Booking
+              </h3>
+              <button
+                onClick={() => { setShowBookingModal(false) }}
+                className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-teal-50 transition-colors"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5 text-teal-500" />
+              </button>
+            </div>
+
+            <div className="p-6">
+              <form onSubmit={handleBookingSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-teal-700 mb-1.5">Check-in Date</label>
+                  <div className="relative">
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-teal-400" />
+                    <input
+                      type="date"
+                      required
+                      disabled={bookingSubmitting}
+                      value={bookingData.checkIn}
+                      onChange={(e) => setBookingData({ ...bookingData, checkIn: e.target.value })}
+                      className="w-full pl-10 pr-3 py-2.5 border border-teal-200 rounded-lg text-sm text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent disabled:bg-teal-50"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-teal-700 mb-1.5">Room Type</label>
+                  <div className="relative">
+                    <BedDouble className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-teal-400" />
+                    <select
+                      required
+                      disabled={bookingSubmitting}
+                      value={bookingData.roomType}
+                      onChange={(e) => setBookingData({ ...bookingData, roomType: e.target.value })}
+                      className="w-full pl-10 pr-3 py-2.5 border border-teal-200 rounded-lg text-sm text-teal-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent disabled:bg-teal-50"
+                    >
+                      <option value="">Select room type</option>
+                      {rooms && rooms.length > 0 ? (
+                        rooms.map((room) => (
+                          <option key={room._id} value={room.roomType}>{room.roomType}</option>
+                        ))
+                      ) : (
+                        <option disabled>No rooms available</option>
+                      )}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-teal-700 mb-1.5">Duration (months)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="12"
+                    required
+                    disabled={bookingSubmitting}
+                    value={bookingData.duration}
+                    onChange={(e) => setBookingData({ ...bookingData, duration: e.target.value })}
+                    className="w-full px-3 py-2.5 border border-teal-200 rounded-lg text-sm text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent disabled:bg-teal-50"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-teal-700 mb-1.5">Notes (optional)</label>
+                  <textarea
+                    rows="3"
+                    disabled={bookingSubmitting}
+                    value={bookingData.notes}
+                    onChange={(e) => setBookingData({ ...bookingData, notes: e.target.value })}
+                    className="w-full px-3 py-2.5 border border-teal-200 rounded-lg text-sm text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent resize-none disabled:bg-teal-50"
+                    placeholder="Any special requirements..."
+                  />
+                </div>
+
+                {bookingMessage && (
+                  <div className={`p-3 rounded-lg text-sm ${
+                    bookingMessage.includes('✅') || bookingMessage.includes('successfully')
+                      ? 'bg-green-50 text-green-700 border border-green-200'
+                      : 'bg-red-50 text-red-700 border border-red-200'
+                  }`}>
+                    {bookingMessage}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={bookingSubmitting}
+                  className="w-full py-3 bg-teal-600 hover:bg-teal-700 disabled:bg-teal-400 text-white text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
+                >
+                  {bookingSubmitting ? (
+                    <>
+                      <Loader className="w-4 h-4 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    'Continue to Payment'
+                  )}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

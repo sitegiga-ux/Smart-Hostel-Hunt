@@ -54,6 +54,10 @@ export const getRoomsByHostel = async (req, res) => {
     const { hostelId } = req.params;
     const { available } = req.query;
 
+    console.log(`\n🔍 === GET ROOMS FOR HOSTEL ===`);
+    console.log(`  Hostel ID: ${hostelId}`);
+    console.log(`  Filter available: ${available}`);
+
     const filter = { hostel: hostelId };
     if (available === 'true') {
       filter.status = 'available';
@@ -63,6 +67,9 @@ export const getRoomsByHostel = async (req, res) => {
       .populate('reviews', 'rating comment title createdAt')
       .populate('owner', 'name email phone')
       .sort({ roomNumber: 1 });
+
+    console.log(`  Found ${rooms.length} rooms`);
+    console.log(`✅ Returning rooms\n`);
 
     res.json({ success: true, rooms });
   } catch (err) {

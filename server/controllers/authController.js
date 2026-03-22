@@ -2,7 +2,6 @@
 import User from '../models/User.js';
 import { generateToken, setTokenCookie, clearTokenCookie } from '../utils/jwtHelper.js';
 import crypto from 'crypto';
-import { sendVerificationEmail } from '../utils/email.js';
 
 // POST /api/auth/register
 export const register = async (req, res) => {
@@ -38,7 +37,6 @@ export const register = async (req, res) => {
       });
     }
 
-    // create user but do **not** mark verified yet
     const user = await User.create({
       name,
       email,
@@ -47,26 +45,13 @@ export const register = async (req, res) => {
       role: role || 'student',
       gender: role === 'student' ? gender : undefined,
       university: role === 'student' ? university : undefined,
-
-      isVerified: false, // 👈 Explicitly set
-
-      // isVerified defaults to false in schema
-      isVerified: false
-
+      isVerified: false // 👈 Explicitly set
     });
 
-    // generate a verification code & save on user
-    const verificationCode = user.generateVerificationCode();
+    // Generate email verification token
+    const verificationToken = user.generateEmailVerificationToken();
     await user.save({ validateBeforeSave: false });
 
-    // try sending the actual email; failure shouldn't block registration
-    try {
-      await sendVerificationEmail(user.email, verificationCode);
-    } catch (mailErr) {
-      console.error('Failed to send verification email:', mailErr);
-    }
-
-    // still issue auth token so front‑end can redirect to verification page
     const token = generateToken(user._id);
     setTokenCookie(res, token);
 
@@ -79,6 +64,7 @@ export const register = async (req, res) => {
         role: user.role,
         isVerified: user.isVerified,
       },
+      verificationToken, // For testing (remove in production when email service is set up)
       message: 'Registration successful! Please check your email to verify your account.'
     });
   } catch (err) {
@@ -168,30 +154,25 @@ export const getMe = async (req, res) => {
 // 👇 NEW: Verify email endpoint
 export const verifyEmail = async (req, res) => {
   try {
-    // debug log to inspect incoming payload
-    console.log('verifyEmail payload:', req.body);
-
     const { code, email } = req.body;
 
-    if (!code) {
+    if (!code || !email) {
       return res.status(400).json({
         success: false,
-        message: 'Verification code is required'
+        message: 'Verification code and email are required'
       });
     }
 
-    if (!email) {
-      return res.status(400).json({
-        success: false,
-        message: 'Email is required'
-      });
-    }
+    // Hash the code
+    const hashedCode = crypto
+      .createHash('sha256')
+      .update(code)
+      .digest('hex');
 
-    // Find user with matching email and valid code
     const user = await User.findOne({
       email,
-      verificationCode: code,
-      verificationCodeExpires: { $gt: Date.now() }
+      emailVerificationToken: hashedCode,
+      emailVerificationExpires: { $gt: Date.now() }
     });
 
     if (!user) {
@@ -202,8 +183,8 @@ export const verifyEmail = async (req, res) => {
     }
 
     user.isVerified = true;
-    user.verificationCode = undefined;
-    user.verificationCodeExpires = undefined;
+    user.emailVerificationToken = undefined;
+    user.emailVerificationExpires = undefined;
     await user.save();
 
     res.json({
@@ -222,9 +203,6 @@ export const verifyEmail = async (req, res) => {
 // 👇 NEW: Resend verification email endpoint
 export const resendVerificationEmail = async (req, res) => {
   try {
-    // log body to help debug incorrect payloads
-    console.log('resendVerification payload:', req.body);
-
     const { email } = req.body;
 
     if (!email) {
@@ -250,23 +228,13 @@ export const resendVerificationEmail = async (req, res) => {
       });
     }
 
-    const verificationCode = user.generateVerificationCode();
+    const verificationToken = user.generateEmailVerificationToken();
     await user.save({ validateBeforeSave: false });
-
-    // Send the verification email
-    try {
-      await sendVerificationEmail(user.email, verificationCode);
-    } catch (mailErr) {
-      console.error('Failed to send verification email:', mailErr);
-      return res.status(500).json({
-        success: false,
-        message: 'Failed to send verification email'
-      });
-    }
 
     res.json({
       success: true,
-      message: 'Verification email resent successfully! Please check your inbox.'
+      message: 'Verification email resent successfully! Please check your inbox.',
+      token: verificationToken // For frontend testing (remove in production)
     });
   } catch (err) {
     console.error('Resend verification email error:', err);

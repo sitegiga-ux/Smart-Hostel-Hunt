@@ -7,9 +7,11 @@ import {
   getHostels,
   getMyHostels,
   getHostel,
+  debugGetHostel,
   updateHostel,
   deleteHostel,
   approveHostel,
+  repairMissingStatus,
 } from '../controllers/hostelController.js';
 
 const router = express.Router();
@@ -18,9 +20,11 @@ const router = express.Router();
 router.get('/my', protect, authorize('owner'), getMyHostels);
 router.put('/:id/approve', protect, authorize('admin'), approveHostel);
 
-// 🔓 Public routes (no auth)
-router.get('/', getHostels);
-router.get('/:id', getHostel);
+// � Admin repair route
+router.get('/repair/missing-status', protect, authorize('admin'), repairMissingStatus);
+
+// �🔓 Public routes (no auth)
+router.get('/', getHostels);router.get('/:id/debug', debugGetHostel); // Debug endpointrouter.get('/:id', getHostel);
 
 // 🔒 Owner-only routes with image upload (specific ID operations)
 router.post('/', protect, authorize('owner'), uploadMultiple('images'), createHostel); // 👈 Added middleware

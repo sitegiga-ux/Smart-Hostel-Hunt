@@ -3,8 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import {
   Building2, LayoutDashboard, Home, CalendarCheck, Users,
   BedDouble, UserCheck, Clock, Menu, LogOut, AlertCircle, 
-  CheckCircle2, XCircle, Pencil, Trash2, Plus, Loader, TrendingUp, DollarSign,
-  Edit2
+  CheckCircle2, XCircle, Pencil, Trash2, Plus, Loader, TrendingUp, DollarSign
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
 import * as api from '../services/api.js'
@@ -49,9 +48,8 @@ function OwnerDashboard() {
   const fetchHostels = async () => {
     try {
       setLoading(prev => ({ ...prev, hostels: true }))
-      const response = await api.hostels.getMyHostels();
-      let data = response.data?.hostels || response.data || []
-      console.log('Fetch hostels response:', data)
+      const response = await api.hostels.getMyHostels()
+      let data = response.data?.hostels || response.data?.data || []
       if (!Array.isArray(data)) data = []
       setHostelList(data)
       setErrors(prev => ({ ...prev, hostels: null }))
@@ -68,7 +66,7 @@ function OwnerDashboard() {
     try {
       setLoading(prev => ({ ...prev, bookings: true }))
       const response = await api.bookings.getOwnerBookings()
-      let data = response.data?.data || response.data || []
+      let data = response.data?.bookings || response.data?.data || []
       if (!Array.isArray(data)) data = []
       setBookingsList(data)
       setErrors(prev => ({ ...prev, bookings: null }))
@@ -85,7 +83,7 @@ function OwnerDashboard() {
     try {
       setLoading(prev => ({ ...prev, records: true }))
       const response = await api.studentRecords.getOwnerRecords()
-      let data = response.data?.data || response.data || []
+      let data = response.data?.records || response.data?.data || []
       if (!Array.isArray(data)) data = []
       setRecordsList(data)
       setErrors(prev => ({ ...prev, records: null }))
@@ -140,7 +138,6 @@ function OwnerDashboard() {
   const sidebarLinks = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'hostels', label: 'My Hostels', icon: Home },
-    { id: 'rooms', label: 'Manage Rooms', icon: BedDouble },
     { id: 'bookings', label: 'Booking Requests', icon: CalendarCheck },
     { id: 'records', label: 'Student Records', icon: Users },
   ]
@@ -364,7 +361,7 @@ function OwnerDashboard() {
 
               {errors.hostels && (
                 <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-gap-2">
-                  <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+                  <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
                   <span className="text-sm text-red-700">{errors.hostels}</span>
                 </div>
               )}
@@ -389,7 +386,7 @@ function OwnerDashboard() {
                   {hostelList.map((hostel) => (
                     <div key={hostel._id} className="bg-white rounded-xl border border-teal-100 overflow-hidden shadow-sm">
                       <div className="flex flex-col sm:flex-row items-start gap-4 p-4">
-                        <div className="w-full sm:w-48 h-32 bg-teal-100 rounded-lg flex-shrink-0 overflow-hidden">
+                        <div className="w-full sm:w-48 h-32 bg-teal-100 rounded-lg shrink-0 overflow-hidden">
                           {hostel.images?.[0] ? (
                             <img
                               src={hostel.images[0]}
@@ -406,24 +403,36 @@ function OwnerDashboard() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">
                             <h3 className="text-lg font-bold text-teal-900 truncate">{hostel.name}</h3>
-                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0 ${
-                              hostel.approved
+                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                              hostel.status && hostel.status.toLowerCase() === 'approved'
                                 ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-amber-50 text-amber-700'
+                                : hostel.status && hostel.status.toLowerCase() === 'rejected' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'
                             }`}>
-                              {hostel.approved ? 'Approved' : 'Pending'}
+                              {hostel.status && hostel.status.toLowerCase() === 'approved' ? 'Approved' : hostel.status && hostel.status.toLowerCase() === 'rejected' ? 'Rejected' : 'Pending'}
                             </span>
                           </div>
                           <p className="text-sm text-teal-500 mb-2 truncate">{hostel.address || hostel.city}</p>
                           <div className="flex flex-wrap gap-2 mb-3">
                             <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded">
+                              {hostel.totalBeds || 0} Beds
+                            </span>
+                            <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded">
                               {hostel.genderPolicy || 'Mixed'}
                             </span>
                             <span className="text-xs bg-teal-50 text-teal-600 px-2 py-0.5 rounded">
-                              PKR {hostel.minRent} - {hostel.maxRent || 'N/A'}
+                              PKR {hostel.rentRange?.min || hostel.rent || 'N/A'} - {hostel.rentRange?.max || 'N/A'}
                             </span>
                           </div>
                           <div className="flex gap-2 flex-wrap">
+                            {hostel.status && hostel.status.toLowerCase() === 'approved' && (
+                              <Link
+                                to={`/manage-rooms/${hostel._id}`}
+                                className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-50 transition-colors"
+                              >
+                                <BedDouble className="w-3 h-3" />
+                                Manage Rooms
+                              </Link>
+                            )}
                             <Link
                               to={`/edit-hostel/${hostel._id}`}
                               className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-teal-700 border border-teal-200 rounded-lg hover:bg-teal-50 transition-colors"
@@ -448,48 +457,6 @@ function OwnerDashboard() {
             </div>
           )}
 
-          {/* Manage Rooms Tab */}
-          {activeTab === 'rooms' && (
-            <div className="space-y-4 animate-in fade-in">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-sm text-teal-500">Add and manage rooms for your hostels</p>
-              </div>
-
-              {hostelList.length === 0 ? (
-                <div className="bg-white rounded-xl border border-teal-100 p-12 text-center">
-                  <BedDouble className="w-12 h-12 text-teal-200 mx-auto mb-3" />
-                  <p className="text-teal-600 font-medium">No hostels available</p>
-                  <Link
-                    to="/create-hostel"
-                    className="text-teal-600 hover:text-teal-700 text-sm font-medium mt-2 inline-block"
-                  >
-                    Create a hostel first to add rooms →
-                  </Link>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-4">
-                  {hostelList.map((hostel) => (
-                    <div key={hostel._id} className="bg-white rounded-xl border border-teal-100 p-4">
-                      <div className="flex items-center justify-between mb-3">
-                        <div>
-                          <h3 className="text-lg font-bold text-teal-900">{hostel.name}</h3>
-                          <p className="text-sm text-teal-500">{hostel.address || hostel.city}</p>
-                        </div>
-                        <Link
-                          to={`/rooms/${hostel._id}`}
-                          className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium rounded-lg transition-colors"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                          Manage Rooms
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
           {/* Booking Requests Tab */}
           {activeTab === 'bookings' && (
             <div className="space-y-4 animate-in fade-in">
@@ -497,7 +464,7 @@ function OwnerDashboard() {
 
               {errors.bookings && (
                 <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-gap-2">
-                  <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+                  <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
                   <span className="text-sm text-red-700">{errors.bookings}</span>
                 </div>
               )}
@@ -585,7 +552,7 @@ function OwnerDashboard() {
 
               {errors.records && (
                 <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-gap-2">
-                  <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+                  <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
                   <span className="text-sm text-red-700">{errors.records}</span>
                 </div>
               )}

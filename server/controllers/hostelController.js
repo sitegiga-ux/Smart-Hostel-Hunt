@@ -6,8 +6,18 @@ export const createHostel = async (req, res) => {
   try {
     const { 
       name, city, address, minRent, maxRent, genderPolicy, facilities,
-      imageUrls // 👈 Cloudinary URLs from middleware
+      imageUrls, // 👈 Cloudinary URLs from middleware
+      verified = false,
+      rating = 0,
+      aiSummary = '',
+      roomTypes = [],
+      rules = [],
+      university = '',
+      distance = '',
+      occupancy = 0,
+      ownerPhone = ''
     } = req.body;
+
     // Validation
     if (!name) return res.status(400).json({ success: false, message: 'Name is required' });
     if (!city) return res.status(400).json({ success: false, message: 'City is required' });
@@ -17,10 +27,8 @@ export const createHostel = async (req, res) => {
     if (!genderPolicy || !['male', 'female', 'both'].includes(genderPolicy.toLowerCase())) {
       return res.status(400).json({ success: false, message: 'Valid genderPolicy required: male/female/both' });
     }
-    const parsedfacilities = Array.isArray(facilities) ? facilities : JSON.parse(facilities || '[]');
-   
-    if(parsedfacilities.some(fac => typeof fac !== 'string')) {
-      return res.status(400).json({ success: false, message: 'Facilities must be an array of strings' });
+    if (!Array.isArray(facilities) || facilities.length === 0) {
+      return res.status(400).json({ success: false, message: 'At least one facility is required' });
     }
 
     const hostel = await Hostel.create({
@@ -31,8 +39,18 @@ export const createHostel = async (req, res) => {
       minRent,
       maxRent,
       genderPolicy: genderPolicy.toLowerCase(),
-      facilities: parsedfacilities,
-      images: imageUrls || [] // 👈 Add images from Cloudinary
+      facilities,
+      images: imageUrls || [],
+      verified,
+      rating,
+      aiSummary,
+      roomTypes,
+      rules,
+      university,
+      distance,
+      occupancy,
+      ownerPhone,
+      status: 'pending' // Explicitly set status
     });
 
     res.status(201).json({
@@ -65,9 +83,19 @@ export const getHostels = async (req, res) => {
     }
 
     if (minRent || maxRent) {
-      filter.minRent = {};
-      if (minRent) filter.minRent.$gte = Number(minRent);
-      if (maxRent) filter.minRent.$lte = Number(maxRent);
+      filter.$or = [
+        { minRent: {} },
+        { maxRent: {} }
+      ];
+      
+      if (minRent) {
+        filter.$or[0].minRent.$gte = Number(minRent);
+        filter.$or[1].maxRent.$gte = Number(minRent);
+      }
+      if (maxRent) {
+        filter.$or[0].minRent.$lte = Number(maxRent);
+        filter.$or[1].maxRent.$lte = Number(maxRent);
+      }
     }
 
     const hostels = await Hostel.find(filter)
@@ -92,10 +120,20 @@ export const getMyHostels = async (req, res) => {
       .populate('owner', 'name email')
       .sort({ createdAt: -1 });
 
+    // Ensure all hostels have status field (default to 'pending' if missing)
+    const hostelsWithStatus = hostels.map(hostel => {
+      const hostelObj = hostel.toObject();
+      if (!hostelObj.status) {
+        hostelObj.status = 'pending';
+        console.warn(`Hostel ${hostel._id} missing status field, defaulting to 'pending'`);
+      }
+      return hostelObj;
+    });
+
     res.json({
       success: true,
-      count: hostels.length,
-      hostels,
+      count: hostelsWithStatus.length,
+      hostels: hostelsWithStatus,
     });
   } catch (err) {
     console.error('Get my hostels error:', err);
@@ -106,22 +144,93 @@ export const getMyHostels = async (req, res) => {
 // GET /api/hostels/:id
 export const getHostel = async (req, res) => {
   try {
+    const { id } = req.params
+    console.log(`\n🔍 === GET HOSTEL REQUEST ===`)
+    console.log(`  Requested ID: ${id}`)
+    console.log(`  Criteria: { _id: ObjectId("${id}"), isActive: true }`)
+    
     const hostel = await Hostel.findOne({ 
-      _id: req.params.id, 
+      _id: id, 
       isActive: true
     }).populate('owner', 'name email phone');
     
+    console.log(`  Found: ${hostel ? 'YES' : 'NO'}`)
+    
     if (!hostel) {
+      console.log(`  ❌ Hostel not found with _id=${id} and isActive=true`)
       return res.status(404).json({ success: false, message: 'Hostel not found' });
     }
 
+    // Ensure status field exists and defaults to pending if missing
+    const hostelData = hostel.toObject();
+    
+    console.log(`  Hostel Details:`)
+    console.log(`    Name: ${hostelData.name}`)
+    console.log(`    Status field exists: ${'status' in hostelData}`)
+    console.log(`    Status value: "${hostelData.status}"`)
+    console.log(`    isActive: ${hostelData.isActive}`)
+    console.log(`    Owner: ${hostelData.owner?.name || 'N/A'}`)
+    
+    if (!hostelData.status) {
+      hostelData.status = 'pending';
+      console.log(`    ⚠️  Status was missing, defaulting to 'pending'`);
+    }
+
+    console.log(`  Status being returned: "${hostelData.status}"`)
+    console.log(`✅ Returning hostel successfully\n`)
+
     res.json({
       success: true,
-      hostel,
+      hostel: hostelData,
     });
   } catch (err) {
-    console.error('Get hostel error:', err);
+    console.error('❌ Get hostel error:', err);
     res.status(500).json({ success: false, message: 'Server error while fetching hostel' });
+  }
+};
+
+// DEBUG: GET /api/hostels/:id/debug (diagnostic endpoint)
+export const debugGetHostel = async (req, res) => {
+  try {
+    const { id } = req.params
+    console.log(`\n🐛 === DEBUG HOSTEL ===`)
+    console.log(`  ID: ${id}`)
+    
+    const hostel = await Hostel.findById(id);
+    
+    if (!hostel) {
+      return res.json({
+        success: false,
+        message: 'Hostel not found',
+        data: null
+      });
+    }
+
+    const hostelObj = hostel.toObject();
+    
+    const diagnostics = {
+      _id: hostelObj._id,
+      name: hostelObj.name,
+      status: hostelObj.status,
+      statusType: typeof hostelObj.statusType,
+      statusExists: 'status' in hostelObj,
+      isActive: hostelObj.isActive,
+      owner: hostelObj.owner,
+      deprecated_approved: hostelObj.approved,
+      deprecated_approvalStatus: hostelObj.approvalStatus,
+      allFields: Object.keys(hostelObj),
+      fullDocument: hostelObj
+    };
+
+    console.log('Diagnostics:', JSON.stringify(diagnostics, null, 2));
+
+    res.json({
+      success: true,
+      diagnostics
+    });
+  } catch (err) {
+    console.error('Debug error:', err);
+    res.status(500).json({ success: false, message: err.message });
   }
 };
 
@@ -218,5 +327,41 @@ export const approveHostel = async (req, res) => {
   } catch (err) {
     console.error('Approve hostel error:', err);
     res.status(500).json({ success: false, message: 'Server error while updating hostel' });
+  }
+};
+
+// ADMIN: GET /api/hostels/repair/missing-status (fix hostels without status field)
+export const repairMissingStatus = async (req, res) => {
+  try {
+    // Find hostels without status field
+    const hostelsWithoutStatus = await Hostel.find({ status: { $exists: false } });
+    console.log(`Found ${hostelsWithoutStatus.length} hostels without status field`);
+
+    if (hostelsWithoutStatus.length > 0) {
+      // Update all of them to have status='pending'
+      const result = await Hostel.updateMany(
+        { status: { $exists: false } },
+        { $set: { status: 'pending' } }
+      );
+      console.log(`Updated ${result.modifiedCount} hostel records`);
+    }
+
+    // Also lowercase any non-lowercase status values
+    const result2 = await Hostel.updateMany(
+      { status: /[A-Z]/ },  // Find any with uppercase letters
+      [{ $set: { status: { $toLower: '$status' } } }]  // MongoDB aggregation to lowercase
+    );
+
+    res.json({
+      success: true,
+      message: `Repair complete. Fixed ${hostelsWithoutStatus.length} hostels without status field.`,
+      details: {
+        hostelsWithoutStatus: hostelsWithoutStatus.length,
+        lowercased: result2.modifiedCount
+      }
+    });
+  } catch (err) {
+    console.error('Repair status error:', err);
+    res.status(500).json({ success: false, message: 'Error during repair' });
   }
 };

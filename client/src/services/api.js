@@ -12,10 +12,8 @@ const API = axios.create({
 // Request interceptor for debugging and adding custom headers if needed
 API.interceptors.request.use(
   (config) => {
-    // If data is FormData, let browser set Content-Type with boundary
-    if (config.data instanceof FormData) {
-      delete config.headers['Content-Type'];
-    }
+    // Add any custom headers here if needed
+    // Example: const token = localStorage.getItem('token');
     return config;
   },
   (error) => {
@@ -70,7 +68,6 @@ export const hostels = {
   getMyHostels: () => API.get('/api/hostels/my'),
   create: (data) => API.post('/api/hostels', data),
   update: (id, data) => API.put(`/api/hostels/${id}`, data),
-  delete: (id) => API.delete(`/api/hostels/${id}`),
 
   // Admin endpoints
   getPending: () => API.get('/api/hostels/pending'),
@@ -83,7 +80,6 @@ export const rooms = {
   getById: (id) => API.get(`/api/rooms/${id}`),
   create: (data) => API.post('/api/rooms', data),
   update: (id, data) => API.put(`/api/rooms/${id}`, data),
-  delete: (id) => API.delete(`/api/rooms/${id}`),
 };
 
 // ============ BOOKING ENDPOINTS ============
@@ -91,11 +87,14 @@ export const bookings = {
   // Student endpoints
   create: (data) => API.post('/api/bookings', data),
   getStudentBookings: () => API.get('/api/bookings/my'),
-  cancel: (id) => API.delete(`/api/bookings/${id}`),
+  getDetails: (id) => API.get(`/api/bookings/${id}`),
+  cancel: (id, data) => API.delete(`/api/bookings/${id}`, { data }),
+  submitPayment: (id, data) => API.post(`/api/bookings/${id}/payment`, data),
 
   // Owner endpoints
   getOwnerBookings: () => API.get('/api/bookings/owner'),
   updateStatus: (id, data) => API.put(`/api/bookings/${id}/status`, data),
+  updatePaymentStatus: (id, data) => API.put(`/api/bookings/${id}/payment/status`, data),
 };
 
 // ============ PAYMENT ENDPOINTS ============
