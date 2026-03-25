@@ -24,7 +24,9 @@ router.put('/:id/approve', protect, authorize('admin'), approveHostel);
 router.get('/repair/missing-status', protect, authorize('admin'), repairMissingStatus);
 
 // �🔓 Public routes (no auth)
-router.get('/', getHostels);router.get('/:id/debug', debugGetHostel); // Debug endpointrouter.get('/:id', getHostel);
+router.get('/', getHostels);
+router.get('/:id/debug', debugGetHostel); // Debug endpoint
+router.get('/:id', getHostel);
 
 // 🔒 Owner-only routes with image upload (specific ID operations)
 router.post('/', protect, authorize('owner'), uploadMultiple('images'), createHostel); // 👈 Added middleware

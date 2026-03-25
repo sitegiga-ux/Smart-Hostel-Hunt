@@ -27,32 +27,6 @@ function PaymentModal({ isOpen, onClose, booking, onSuccess }) {
     }
   }
 
-  const uploadImageToCloudinary = async (file) => {
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('upload_preset', 'hostel_booking') // Make sure this preset exists
-
-    try {
-      const response = await fetch(
-        `https://api.cloudinary.com/v1_1/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload`,
-        {
-          method: 'POST',
-          body: formData,
-        }
-      )
-
-      if (!response.ok) {
-        throw new Error('Failed to upload image')
-      }
-
-      const data = await response.json()
-      return data.secure_url
-    } catch (err) {
-      console.error('Cloudinary upload error:', err)
-      throw new Error('Failed to upload screenshot. Please try again.')
-    }
-  }
-
   const handleSubmit = async () => {
     if (!screenshot || !amount || !paymentMethod) {
       setError('Please fill all fields')
@@ -68,23 +42,29 @@ function PaymentModal({ isOpen, onClose, booking, onSuccess }) {
     setError('')
 
     try {
-      // Upload screenshot to Cloudinary
-      const paymentProofUrl = await uploadImageToCloudinary(screenshot)
+      // Create FormData with file and payment details
+      const formData = new FormData()
+      formData.append('file', screenshot)
+      formData.append('paymentMethod', paymentMethod)
+      formData.append('amount', Number(amount))
 
-      // Submit payment to backend
-      const response = await bookings.submitPayment(booking._id, {
-        paymentMethod,
-        amount: Number(amount),
-        paymentProofUrl,
-      })
+      console.log('📤 Submitting payment to backend with file...')
+      
+      // Submit payment with file to backend (backend will upload to Cloudinary)
+      const response = await bookings.submitPaymentWithFile(booking._id, formData)
 
       if (response.data.success) {
+        console.log('✅ Payment submitted successfully:', response.data.payment)
         setSubmitted(true)
         if (onSuccess) onSuccess(response.data.payment)
       }
     } catch (err) {
+      console.error('❌ Payment submission error:')
+      console.error('Status:', err.response?.status)
+      console.error('Data:', err.response?.data)
+      console.error('Message:', err.message)
       setError(err.response?.data?.message || err.message || 'Failed to submit payment')
-      console.error('Payment submission error:', err)
+      console.error('Full error:', err)
     } finally {
       setLoading(false)
     }

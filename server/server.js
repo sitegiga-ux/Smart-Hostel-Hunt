@@ -23,8 +23,21 @@ dotenv.config();
 const app = express();
 
 // Middlewares
+const allowedOrigins = [
+  'http://localhost:5173',   // Vite dev server
+  'http://localhost:3000',   // Alternative port
+  'http://127.0.0.1:5173',   // Local IP
+  process.env.FRONTEND_URL
+].filter(Boolean);
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || '*',
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true
 }));
 

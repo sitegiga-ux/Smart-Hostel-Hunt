@@ -4,16 +4,27 @@ import axios from 'axios';
 const API = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000',
   withCredentials: true, // Enable cookies in requests
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
 // Request interceptor for debugging and adding custom headers if needed
 API.interceptors.request.use(
   (config) => {
-    // Add any custom headers here if needed
-    // Example: const token = localStorage.getItem('token');
+    // Add token from localStorage as Authorization header fallback
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+      console.log('✅ Token added to Authorization header:', token.substring(0, 20) + '...');
+    } else {
+      console.warn('⚠️ No token found in localStorage for:', config.url);
+    }
+    
+    // Set Content-Type for POST/PUT requests with data
+    if (config.data && typeof config.data === 'object') {
+      config.headers['Content-Type'] = 'application/json';
+    }
+    
+    console.log('📤 API Request:', config.method?.toUpperCase(), config.url, config.data);
+    
     return config;
   },
   (error) => {
@@ -55,6 +66,9 @@ export const users = {
   getProfile: () => API.get('/api/users/profile'),
   updateProfile: (data) => API.put('/api/users/profile', data),
   changePassword: (data) => API.put('/api/users/password', data),
+  getPaymentDetails: () => API.get('/api/users/payment-details'),
+  updatePaymentDetails: (data) => API.put('/api/users/payment-details', data),
+  getOwnerPaymentDetailsPublic: (userId) => API.get(`/api/users/${userId}/payment-details-public`),
 };
 
 // ============ HOSTEL ENDPOINTS ============
@@ -90,6 +104,9 @@ export const bookings = {
   getDetails: (id) => API.get(`/api/bookings/${id}`),
   cancel: (id, data) => API.delete(`/api/bookings/${id}`, { data }),
   submitPayment: (id, data) => API.post(`/api/bookings/${id}/payment`, data),
+  submitPaymentWithFile: (id, formData) => API.post(`/api/bookings/${id}/payment`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  }),
 
   // Owner endpoints
   getOwnerBookings: () => API.get('/api/bookings/owner'),

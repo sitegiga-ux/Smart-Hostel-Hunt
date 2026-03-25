@@ -27,9 +27,9 @@ export const createHostel = async (req, res) => {
     if (!genderPolicy || !['male', 'female', 'both'].includes(genderPolicy.toLowerCase())) {
       return res.status(400).json({ success: false, message: 'Valid genderPolicy required: male/female/both' });
     }
-    if (!Array.isArray(facilities) || facilities.length === 0) {
-      return res.status(400).json({ success: false, message: 'At least one facility is required' });
-    }
+    // if (!Array.isArray(facilities) || facilities.length === 0) {
+    //   return res.status(400).json({ success: false, message: 'At least one facility is required' });
+    // }
 
     const hostel = await Hostel.create({
       owner: req.user._id,
@@ -147,12 +147,9 @@ export const getHostel = async (req, res) => {
     const { id } = req.params
     console.log(`\n🔍 === GET HOSTEL REQUEST ===`)
     console.log(`  Requested ID: ${id}`)
-    console.log(`  Criteria: { _id: ObjectId("${id}"), isActive: true }`)
+    console.log(`  Criteria: { _id: ObjectId("${id}") }`)
     
-    const hostel = await Hostel.findOne({ 
-      _id: id, 
-      isActive: true
-    }).populate('owner', 'name email phone');
+    const hostel = await Hostel.findById(id).populate('owner', 'name email phone');
     
     console.log(`  Found: ${hostel ? 'YES' : 'NO'}`)
     
@@ -249,9 +246,21 @@ export const updateHostel = async (req, res) => {
     const updates = req.body;
     
     // Handle image updates
-    if (updates.imageUrls) {
+    if (updates.imageUrls && updates.imageUrls.length > 0) {
       updates.images = updates.imageUrls;
       delete updates.imageUrls;
+    } else if (updates.existingImages) {
+      // If no new images, keep the existing ones
+      try {
+        updates.images = JSON.parse(updates.existingImages);
+      } catch (e) {
+        // If parsing fails, keep current images
+        updates.images = hostel.images;
+      }
+      delete updates.existingImages;
+    } else {
+      // If neither new nor existing images specified, preserve current images
+      updates.images = hostel.images;
     }
 
     // Normalize genderPolicy to lowercase

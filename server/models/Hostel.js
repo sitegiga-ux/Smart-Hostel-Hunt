@@ -105,11 +105,10 @@ const hostelSchema = new mongoose.Schema(
 );
 
 // Ensure status is always lowercase
-hostelSchema.pre('save', function(next) {
+hostelSchema.pre('save', function() {
   if (this.status) {
     this.status = this.status.toLowerCase();
   }
-  next();
 });
 
 const Hostel = mongoose.model('Hostel', hostelSchema);

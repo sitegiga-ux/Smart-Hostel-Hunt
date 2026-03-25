@@ -31,6 +31,9 @@ const upload = multer({
   }
 });
 
+// Export base upload instance for custom usage
+export { upload };
+
 // Helper function to upload buffer to Cloudinary
 const uploadToCloudinary = (buffer, folderName) => {
   return new Promise((resolve, reject) => {

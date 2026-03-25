@@ -46,6 +46,20 @@ const userSchema = new mongoose.Schema(
     // 👇 Email verification code fields (6-digit code)
     verificationCode: String,
     verificationCodeExpires: Date,
+    emailVerificationToken:String,
+    // 👇 Payment Details for Owners
+    paymentDetails: {
+      bankName: String,
+      accountHolder: String,
+      accountNumber: String,
+      accountIban: String,
+      jazzcash: String,
+      easypaisa: String,
+      preferredMethod: {
+        type: String,
+        enum: ['bank', 'jazzcash', 'easypaisa'],
+      },
+    },
     // 👇 Password reset fields
     passwordResetToken: String,
     passwordResetExpires: Date,
@@ -71,7 +85,13 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
 // Generate 4-digit verification code
 userSchema.methods.generateVerificationCode = function () {
   const code = Math.floor(1000 + Math.random() * 9000).toString();
+ const hashedCode = crypto
+       .createHash('sha256')
+       .update(code)
+       .digest('hex');
+ 
   this.verificationCode = code;
+  this.emailVerificationToken=hashedCode;
   this.verificationCodeExpires = Date.now() + 15 * 60 * 1000; // 15 minutes
   return code;
 };

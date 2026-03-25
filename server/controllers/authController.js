@@ -48,8 +48,8 @@ export const register = async (req, res) => {
       isVerified: false // 👈 Explicitly set
     });
 
-    // Generate email verification token
-    const verificationToken = user.generateEmailVerificationToken();
+    // Generate email verification code
+    const verificationToken = user.generateVerificationCode();
     await user.save({ validateBeforeSave: false });
 
     const token = generateToken(user._id);
@@ -57,6 +57,7 @@ export const register = async (req, res) => {
 
     res.status(201).json({
       success: true,
+      token,
       user: {
         id: user._id,
         name: user.name,
@@ -117,6 +118,7 @@ export const login = async (req, res) => {
 
     res.json({
       success: true,
+      token,
       user: {
         id: user._id,
         name: user.name,
@@ -172,7 +174,6 @@ export const verifyEmail = async (req, res) => {
     const user = await User.findOne({
       email,
       emailVerificationToken: hashedCode,
-      emailVerificationExpires: { $gt: Date.now() }
     });
 
     if (!user) {
@@ -228,7 +229,7 @@ export const resendVerificationEmail = async (req, res) => {
       });
     }
 
-    const verificationToken = user.generateEmailVerificationToken();
+    const verificationToken = user.generateVerificationCode();
     await user.save({ validateBeforeSave: false });
 
     res.json({

@@ -125,6 +125,10 @@ export const AuthProvider = ({ children }) => {
       const { data } = await auth.login({ email, password });
 
       if (data.success) {
+        // Store token in localStorage for fallback
+        if (data.token) {
+          localStorage.setItem('token', data.token);
+        }
         dispatch({ type: 'LOGIN_SUCCESS', payload: data.user });
         return { success: true, user: data.user };
       }
@@ -143,6 +147,10 @@ export const AuthProvider = ({ children }) => {
       const { data } = await auth.register(userData);
 
       if (data.success) {
+        // Store token in localStorage for fallback
+        if (data.token) {
+          localStorage.setItem('token', data.token);
+        }
         dispatch({ type: 'REGISTER_SUCCESS', payload: data.user });
         return { success: true, user: data.user };
       }
@@ -158,11 +166,14 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(async () => {
     try {
       await auth.logout();
+      // Clear token from localStorage
+      localStorage.removeItem('token');
       dispatch({ type: 'LOGOUT' });
       return { success: true };
     } catch (error) {
       console.error('Logout failed:', error);
       // Still logout locally even if API call fails
+      localStorage.removeItem('token');
       dispatch({ type: 'LOGOUT' });
       return { success: false };
     }

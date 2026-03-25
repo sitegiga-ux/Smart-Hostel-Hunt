@@ -10,14 +10,19 @@ export const protect = async (req, res, next) => {
     req.headers.authorization.startsWith('Bearer ')
   ) {
     token = req.headers.authorization.split(' ')[1];
+    console.log('✅ Token from Authorization header:', token.substring(0, 20) + '...');
   }
   
   // Otherwise check cookies (primary for browsers)
   if (!token && req.cookies.token) {
     token = req.cookies.token;
+    console.log('✅ Token from cookie:', token.substring(0, 20) + '...');
   }
 
   if (!token) {
+    console.warn('⚠️ No token found in Authorization header or cookies');
+    console.warn('Headers:', Object.keys(req.headers));
+    console.warn('Cookies:', Object.keys(req.cookies));
     return res.status(401).json({ message: 'Not authorized, no token' });
   }
 

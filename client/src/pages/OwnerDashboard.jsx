@@ -140,6 +140,7 @@ function OwnerDashboard() {
     { id: 'hostels', label: 'My Hostels', icon: Home },
     { id: 'bookings', label: 'Booking Requests', icon: CalendarCheck },
     { id: 'records', label: 'Student Records', icon: Users },
+    { id: 'payment-settings', label: 'Payment Settings', icon: DollarSign },
   ]
 
   return (
@@ -165,7 +166,13 @@ function OwnerDashboard() {
             return (
               <button
                 key={link.id}
-                onClick={() => setActiveTab(link.id)}
+                onClick={() => {
+                  if (link.id === 'payment-settings') {
+                    navigate('/payment-settings')
+                  } else {
+                    setActiveTab(link.id)
+                  }
+                }}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   activeTab === link.id
                     ? 'bg-teal-50 text-teal-700'

@@ -5,6 +5,15 @@ import Hostel from '../models/Hostel.js';
 import Room from '../models/Room.js';        // ✅ ADDED
 import User from '../models/User.js';
 import mongoose from 'mongoose';            // ✅ ADDED
+import cloudinary from 'cloudinary';
+import { Readable } from 'stream';
+
+// Configure Cloudinary
+cloudinary.v2.config({
+  cloud_name: 'dtd9y5or2',
+  api_key: '862417879494859',
+  api_secret: 'hiPud6igN3iBPiXcEPbT41YBobE'
+});
 
 // POST /api/bookings → Student creates booking request (FIXED - Production Ready)
 export const createBooking = async (req, res) => {
@@ -114,6 +123,7 @@ export const getMyBookings = async (req, res) => {
       .populate('hostel', 'name address minRent maxRent city')
       .populate('room', 'roomNumber roomType monthlyRent')
       .populate('owner', 'name email phone')
+      .populate('payment')
       .sort({ createdAt: -1 });
 
     res.json({ 
@@ -134,6 +144,7 @@ export const getOwnerBookings = async (req, res) => {
       .populate('student', 'name email phone university')
       .populate('hostel', 'name city')
       .populate('room', 'roomNumber roomType')
+      .populate('payment')
       .sort({ createdAt: -1 });
 
     res.json({ 
@@ -147,7 +158,7 @@ export const getOwnerBookings = async (req, res) => {
   }
 };
 
-// PUT /api/bookings/:id/status → Owner approves/rejects
+// PUT /api/bookings/:bookingId/status → Owner approves/rejects
 export const updateBookingStatus = async (req, res) => {
   try {
     const { status } = req.body;
@@ -159,7 +170,7 @@ export const updateBookingStatus = async (req, res) => {
     }
 
     const booking = await Booking.findOne({
-      _id: req.params.id,
+      _id: req.params.bookingId,
       owner: req.user._id
     }).populate('room');
 
@@ -194,7 +205,12 @@ export const updateBookingStatus = async (req, res) => {
 // POST /api/bookings/:bookingId/payment → Student uploads payment proof
 export const submitPayment = async (req, res) => {
   try {
-    const { paymentMethod, amount, paymentProofUrl } = req.body;
+    console.log('📥 submitPayment called');
+    console.log('req.body:', req.body);
+    console.log('req.headers:', req.headers['content-type']);
+    console.log('req.params:', req.params);
+    
+    const { paymentMethod, amount, paymentProofUrl } = req.body || {};
     const { bookingId } = req.params;
 
     // Validation
@@ -385,7 +401,8 @@ export const getBookingDetails = async (req, res) => {
       .populate('hostel')
       .populate('room')
       .populate('owner', 'name email phone')
-      .populate('student', 'name email phone university');
+      .populate('student', 'name email phone university')
+      .populate('payment');
 
     if (!booking) {
       return res.status(404).json({ 

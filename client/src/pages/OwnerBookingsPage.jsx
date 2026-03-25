@@ -300,9 +300,44 @@ function OwnerBookingsPage() {
                 )}
 
                 {/* Payment Status Actions */}
-                {booking.status === 'approved' && booking.paymentStatus === 'pending' && (
+                {booking.status === 'approved' && booking.payment && booking.paymentStatus === 'pending' && (
                   <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
                     <p className="text-sm text-yellow-800 mb-3">⏳ Student has submitted payment proof. Please verify and confirm.</p>
+                    
+                    {/* Payment Proof Display */}
+                    {booking.payment && (
+                      <div className="mb-4 p-3 bg-white border border-yellow-100 rounded-lg">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <p className="text-xs text-teal-600 font-semibold uppercase mb-2">Payment Method</p>
+                            <p className="text-sm font-medium text-teal-900 capitalize">
+                              {booking.payment.paymentMethod}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-teal-600 font-semibold uppercase mb-2">Amount Paid</p>
+                            <p className="text-sm font-medium text-teal-900">
+                              PKR {booking.payment.amount?.toLocaleString() || 'N/A'}
+                            </p>
+                          </div>
+                        </div>
+                        
+                        {/* Payment Proof Image */}
+                        {booking.payment.paymentProofUrl && (
+                          <div className="mt-4">
+                            <p className="text-xs text-teal-600 font-semibold uppercase mb-2">Payment Proof</p>
+                            <img 
+                              src={booking.payment.paymentProofUrl} 
+                              alt="Payment Proof" 
+                              className="max-w-sm h-auto rounded-lg border border-yellow-200 cursor-pointer hover:opacity-90"
+                              onClick={() => window.open(booking.payment.paymentProofUrl, '_blank')}
+                            />
+                            <p className="text-xs text-gray-500 mt-1">Click image to view full size</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    
                     <div className="flex gap-2 flex-wrap">
                       <button
                         onClick={() => handleConfirmPayment(booking._id)}
@@ -325,6 +360,13 @@ function OwnerBookingsPage() {
                         Reject Payment
                       </button>
                     </div>
+                  </div>
+                )}
+
+                {/* Payment Not Submitted Yet */}
+                {booking.status === 'approved' && !booking.payment && (
+                  <div className="mb-4 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                    <p className="text-sm text-gray-600">⏳ Awaiting student payment submission...</p>
                   </div>
                 )}
 

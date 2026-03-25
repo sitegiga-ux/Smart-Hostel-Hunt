@@ -88,3 +88,117 @@ export const changePassword = async (req, res) => {
     res.status(500).json({ success: false, message: 'Server error' });
   }
 };
+
+// GET /api/users/payment-details → Get owner's payment details (protected)
+export const getPaymentDetails = async (req, res) => {
+  try {
+    // Only owners can access their payment details
+    if (req.user.role !== 'owner') {
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Only hostel owners can access payment details' 
+      });
+    }
+
+    const user = await User.findById(req.user._id).select('paymentDetails');
+    
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    res.json({
+      success: true,
+      paymentDetails: user.paymentDetails || {},
+    });
+  } catch (err) {
+    console.error('Get payment details error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+// GET /api/users/:userId/payment-details-public → Get owner's payment details (public - for students during payment)
+export const getOwnerPaymentDetailsPublic = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const user = await User.findById(userId).select('paymentDetails name email phone role');
+    
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Owner not found' });
+    }
+
+    // Only show payment details if user is an owner
+    if (user.role !== 'owner') {
+      return res.status(400).json({ success: false, message: 'This user is not a hostel owner' });
+    }
+
+    res.json({
+      success: true,
+      paymentDetails: user.paymentDetails || {},
+      owner: {
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+      }
+    });
+  } catch (err) {
+    console.error('Get owner payment details error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+// PUT /api/users/payment-details → Update owner's payment details
+export const updatePaymentDetails = async (req, res) => {
+  try {
+    // Only owners can update their payment details
+    if (req.user.role !== 'owner') {
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Only hostel owners can update payment details' 
+      });
+    }
+
+    const { bankName, accountHolder, accountNumber, accountIban, jazzcash, easypaisa, preferredMethod } = req.body;
+
+    // Validate at least one payment method is provided
+    if (!bankName && !jazzcash && !easypaisa) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'At least one payment method (Bank, JazzCash, or EasyPaisa) is required' 
+      });
+    }
+
+    // Validate preferred method if provided
+    if (preferredMethod && !['bank', 'jazzcash', 'easypaisa'].includes(preferredMethod)) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Preferred method must be one of: bank, jazzcash, easypaisa' 
+      });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      {
+        paymentDetails: {
+          bankName: bankName || undefined,
+          accountHolder: accountHolder || undefined,
+          accountNumber: accountNumber || undefined,
+          accountIban: accountIban || undefined,
+          jazzcash: jazzcash || undefined,
+          easypaisa: easypaisa || undefined,
+          preferredMethod: preferredMethod || undefined,
+        }
+      },
+      { new: true, runValidators: true }
+    ).select('paymentDetails');
+
+    res.json({
+      success: true,
+      paymentDetails: user.paymentDetails,
+      message: 'Payment details updated successfully',
+    });
+  } catch (err) {
+    console.error('Update payment details error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};

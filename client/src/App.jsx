@@ -10,6 +10,8 @@ import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import VerifyEmailPage from './pages/VerifyEmailPage.jsx'
 import CreateHostelPage from './pages/CreateHostelPage.jsx'
+import EditHostelPage from './pages/EditHostelPage.jsx'
+import OwnerPaymentSettingsPage from './pages/OwnerPaymentSettingsPage.jsx'
 import AdminDashboard from './pages/AdminDashboard.jsx'
 import BookingsPage from './pages/BookingsPage.jsx'
 import BookingDetailPage from './pages/BookingDetailPage.jsx'
@@ -84,6 +86,22 @@ function App() {
         element={
           <ProtectedRoute requiredRole="owner">
             <CreateHostelPage />
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/edit-hostel/:id" 
+        element={
+          <ProtectedRoute requiredRole="owner">
+            <EditHostelPage />
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/payment-settings" 
+        element={
+          <ProtectedRoute requiredRole="owner">
+            <OwnerPaymentSettingsPage />
           </ProtectedRoute>
         } 
       />
