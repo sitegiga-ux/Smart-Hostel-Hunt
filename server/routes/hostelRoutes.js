@@ -11,6 +11,7 @@ import {
   updateHostel,
   deleteHostel,
   approveHostel,
+  getPendingHostels,
   repairMissingStatus,
 } from '../controllers/hostelController.js';
 
@@ -19,11 +20,12 @@ const router = express.Router();
 // 🛡️ Owner-only routes (MUST come BEFORE generic :id routes)
 router.get('/my', protect, authorize('owner'), getMyHostels);
 router.put('/:id/approve', protect, authorize('admin'), approveHostel);
+router.get('/pending', protect, authorize('admin'), getPendingHostels);
 
-// � Admin repair route
+//  Admin repair route
 router.get('/repair/missing-status', protect, authorize('admin'), repairMissingStatus);
 
-// �🔓 Public routes (no auth)
+// 🔓 Public routes (no auth)
 router.get('/', getHostels);
 router.get('/:id/debug', debugGetHostel); // Debug endpoint
 router.get('/:id', getHostel);

@@ -339,6 +339,24 @@ export const approveHostel = async (req, res) => {
   }
 };
 
+// GET /api/hostels/pending (admin only - get pending hostels for approval)
+export const getPendingHostels = async (req, res) => {
+  try {
+    const hostels = await Hostel.find({ status: 'pending' })
+      .populate('owner', 'name email phone')
+      .sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      count: hostels.length,
+      hostels,
+    });
+  } catch (err) {
+    console.error('Get pending hostels error:', err);
+    res.status(500).json({ success: false, message: 'Server error while fetching pending hostels' });
+  }
+};
+
 // ADMIN: GET /api/hostels/repair/missing-status (fix hostels without status field)
 export const repairMissingStatus = async (req, res) => {
   try {
