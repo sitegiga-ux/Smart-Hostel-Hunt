@@ -19,7 +19,6 @@ function PaymentPage() {
   const [messageType, setMessageType] = useState('') // 'success' or 'error'
   const [copied, setCopied] = useState(false)
   const [step, setStep] = useState('upload') // 'upload' or 'success'
-  const [uploadProgress, setUploadProgress] = useState(0)
   const [paymentDetails, setPaymentDetails] = useState(null)
   const [loadingDetails, setLoadingDetails] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('') // jazzcash, easypaisa, or bank
@@ -93,48 +92,7 @@ function PaymentPage() {
     setPaymentScreenshot(file)
     setPreviewUrl(URL.createObjectURL(file))
     setMessage('')
-    setUploadProgress(0)
-  }
-
-  const uploadImageToCloudinary = async (file) => {
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('upload_preset', 'hostel_booking')
-
-    try {
-      const xhr = new XMLHttpRequest()
-
-      // Track upload progress
-      xhr.upload.addEventListener('progress', (e) => {
-        if (e.lengthComputable) {
-          const percentComplete = (e.loaded / e.total) * 100
-          setUploadProgress(Math.round(percentComplete))
-        }
-      })
-
-      return new Promise((resolve, reject) => {
-        xhr.addEventListener('load', () => {
-          if (xhr.status === 200) {
-            const data = JSON.parse(xhr.responseText)
-            resolve(data.secure_url)
-          } else {
-            reject(new Error('Upload failed'))
-          }
-        })
-
-        xhr.addEventListener('error', () => {
-          reject(new Error('Upload error'))
-        })
-
-        xhr.open(
-          'POST',
-          `https://api.cloudinary.com/v1_1/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload`
-        )
-        xhr.send(formData)
-      })
-    } catch (err) {
-      throw new Error('Failed to upload image to cloud storage')
-    }
+    setSubmitting(false)
   }
 
   const handlePaymentSubmit = async (e) => {
@@ -157,21 +115,14 @@ function PaymentPage() {
     setMessageType('')
 
     try {
-      console.log('📤 Uploading payment screenshot...')
-      const paymentProofUrl = await uploadImageToCloudinary(paymentScreenshot)
-      console.log('✅ Image uploaded:', paymentProofUrl)
+      const formData = new FormData()
+      formData.append('paymentProof', paymentScreenshot)
+      formData.append('paymentMethod', paymentMethod)
 
-      const paymentData = {
-        paymentProofUrl,
-        paymentMethod,
-        amount: firstMonthRent
-      }
-      
-      console.log('📤 Submitting payment to backend...')
-      console.log('Payment data:', paymentData)
-      console.log('Booking ID:', bookingId)
-      
-      const { data } = await bookings.submitPayment(bookingId, paymentData)
+      const { data } = await bookings.submitPaymentWithFile(
+        bookingId,
+        formData
+      )
 
       console.log('✅ Payment submitted:', data)
       setMessage('Payment submitted successfully!')
@@ -184,7 +135,6 @@ function PaymentPage() {
       setMessageType('error')
     } finally {
       setSubmitting(false)
-      setUploadProgress(0)
     }
   }
 
@@ -200,7 +150,6 @@ function PaymentPage() {
   const removeImage = () => {
     setPaymentScreenshot(null)
     setPreviewUrl('')
-    setUploadProgress(0)
   }
 
   return (
@@ -464,15 +413,7 @@ function PaymentPage() {
                             )}
                           </div>
 
-                          {/* Upload Progress */}
-                          {submitting && (
-                            <div className="w-full bg-teal-100 rounded-full h-2 overflow-hidden">
-                              <div
-                                className="bg-teal-600 h-full transition-all duration-300"
-                                style={{ width: `${uploadProgress}%` }}
-                              />
-                            </div>
-                          )}
+                          {/* Backend upload progress not tracked in UI */}
 
                           {!submitting && (
                             <label
@@ -518,7 +459,7 @@ function PaymentPage() {
                     {submitting ? (
                       <>
                         <Loader className="w-4 h-4 animate-spin" />
-                        Uploading... {uploadProgress > 0 && `${uploadProgress}%`}
+                        Uploading...
                       </>
                     ) : (
                       <>

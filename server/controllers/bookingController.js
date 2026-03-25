@@ -144,13 +144,19 @@ export const getOwnerBookings = async (req, res) => {
       .populate('student', 'name email phone university')
       .populate('hostel', 'name city')
       .populate('room', 'roomNumber roomType')
-      .populate('payment')
+      .populate({
+        path: 'payment',
+        match: { paymentProofUrl: { $exists: true, $ne: '' } },
+      })
       .sort({ createdAt: -1 });
+
+    // Only show bookings where the student already uploaded proof.
+    const proofBookings = bookings.filter((b) => b.payment && b.payment.paymentProofUrl);
 
     res.json({ 
       success: true, 
-      count: bookings.length, 
-      bookings 
+      count: proofBookings.length, 
+      bookings: proofBookings
     });
   } catch (err) {
     console.error('Get owner bookings error:', err);
@@ -179,6 +185,27 @@ export const updateBookingStatus = async (req, res) => {
         success: false, 
         message: 'Booking not found or unauthorized' 
       });
+    }
+
+    // Approval must be payment-confirmed first.
+    if (status === 'approved') {
+      const payment = await Payment.findOne({ booking: booking._id });
+      if (!payment) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Payment proof must be submitted before approving the booking' 
+        });
+      }
+      if (payment.status !== 'confirmed') {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Payment must be confirmed by the hostel owner before approving the booking' 
+        });
+      }
+
+      // Keep booking summary consistent.
+      booking.paymentStatus = 'paid';
+      await booking.save();
     }
 
     // ✅ If rejected, free up room occupancy
@@ -210,7 +237,7 @@ export const submitPayment = async (req, res) => {
     console.log('req.headers:', req.headers['content-type']);
     console.log('req.params:', req.params);
     
-    const { paymentMethod, amount, paymentProofUrl } = req.body || {};
+    const { paymentMethod, paymentProofUrl } = req.body || {};
     const { bookingId } = req.params;
 
     // Validation
@@ -219,39 +246,82 @@ export const submitPayment = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid payment method' });
     }
 
-    if (!amount || amount <= 0) {
-      return res.status(400).json({ success: false, message: 'Amount must be greater than 0' });
-    }
-
     if (!paymentProofUrl) {
       return res.status(400).json({ success: false, message: 'Payment proof screenshot is required' });
     }
 
-    const booking = await Booking.findById(bookingId).populate('owner');
+    const booking = await Booking.findById(bookingId)
+      .populate('owner')
+      .populate('room');
     if (!booking || booking.student.toString() !== req.user._id.toString()) {
       return res.status(404).json({ success: false, message: 'Booking not found' });
     }
 
-    if (booking.status !== 'approved') {
-      return res.status(400).json({ success: false, message: 'Booking must be approved first' });
+    // Student uploads proof before owner approval (pending) or after (approved).
+    if (!['pending', 'approved'].includes(booking.status)) {
+      return res.status(400).json({ success: false, message: 'Cannot submit payment proof for this booking state' });
     }
 
     // Prevent duplicate payment
     const existingPayment = await Payment.findOne({ booking: booking._id });
     if (existingPayment) {
-      return res.status(400).json({ success: false, message: 'Payment already submitted' });
+      if (existingPayment.status === 'confirmed') {
+        return res.status(400).json({ success: false, message: 'Payment already confirmed' });
+      }
+
+      // If already pending, disallow another submission.
+      if (existingPayment.status === 'pending') {
+        return res.status(400).json({ success: false, message: 'Payment already submitted' });
+      }
+
+      // If rejected, allow re-upload: overwrite proof/method and set back to pending.
+      if (existingPayment.status === 'rejected') {
+        const ownerAccount = {
+          jazzcash: booking.owner?.paymentDetails?.jazzcash || '',
+          easypaisa: booking.owner?.paymentDetails?.easypaisa || '',
+          bank: booking.owner?.paymentDetails?.bankName || ''
+        };
+
+        const computedAmount = booking.room?.monthlyRent;
+        if (!computedAmount || computedAmount <= 0) {
+          return res.status(400).json({ success: false, message: 'Unable to calculate payment amount' });
+        }
+
+        existingPayment.paymentMethod = paymentMethod;
+        existingPayment.paymentProofUrl = paymentProofUrl;
+        existingPayment.amount = computedAmount;
+        existingPayment.ownerAccount = ownerAccount;
+        existingPayment.status = 'pending';
+        existingPayment.rejectionReason = undefined;
+        await existingPayment.save();
+
+        booking.paymentStatus = 'pending';
+        await booking.save();
+
+        return res.status(201).json({
+          success: true,
+          payment: existingPayment,
+          message: 'Payment proof re-submitted successfully for owner verification',
+        });
+      }
+    }
+
+    const computedAmount = booking.room?.monthlyRent;
+    if (!computedAmount || computedAmount <= 0) {
+      return res.status(400).json({ success: false, message: 'Unable to calculate payment amount' });
     }
 
     const ownerAccount = {
-      jazzcash: booking.owner?.phone || '',
-      easypaisa: booking.owner?.phone || ''
+      jazzcash: booking.owner?.paymentDetails?.jazzcash || '',
+      easypaisa: booking.owner?.paymentDetails?.easypaisa || '',
+      bank: booking.owner?.paymentDetails?.bankName || ''
     };
 
     const payment = await Payment.create({
       booking: booking._id,
       ownerAccount,
       paymentMethod,
-      amount,
+      amount: computedAmount,
       paymentProofUrl
     });
 

@@ -19,7 +19,10 @@ API.interceptors.request.use(
     }
     
     // Set Content-Type for POST/PUT requests with data
-    if (config.data && typeof config.data === 'object') {
+    const isFormData = typeof FormData !== 'undefined' && config.data instanceof FormData;
+    if (config.data && typeof config.data === 'object' && !isFormData) {
+      config.headers = config.headers || {};
+      // Let axios/browser handle multipart boundaries when using FormData.
       config.headers['Content-Type'] = 'application/json';
     }
     
@@ -104,9 +107,7 @@ export const bookings = {
   getDetails: (id) => API.get(`/api/bookings/${id}`),
   cancel: (id, data) => API.delete(`/api/bookings/${id}`, { data }),
   submitPayment: (id, data) => API.post(`/api/bookings/${id}/payment`, data),
-  submitPaymentWithFile: (id, formData) => API.post(`/api/bookings/${id}/payment`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
-  }),
+  submitPaymentWithFile: (id, formData) => API.post(`/api/bookings/${id}/payment`, formData),
 
   // Owner endpoints
   getOwnerBookings: () => API.get('/api/bookings/owner'),

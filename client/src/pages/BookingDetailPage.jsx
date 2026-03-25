@@ -131,7 +131,11 @@ function BookingDetailPage() {
   }
 
   const isStudent = user?.role === 'student' && booking.student._id === user._id
-  const canPay = isStudent && booking.status === 'approved' && booking.paymentStatus === 'pending'
+  const canPay =
+    isStudent &&
+    (booking.status === 'pending' || booking.status === 'approved') &&
+    booking.paymentStatus !== 'paid' &&
+    (!booking.payment || booking.payment.status === 'rejected')
   const canCancel = isStudent && booking.status !== 'cancelled' && booking.paymentStatus !== 'paid'
   const canReview = isStudent && (new Date(booking.checkOutDate) < new Date()) && booking.paymentStatus === 'confirmed'
 
@@ -224,6 +228,46 @@ function BookingDetailPage() {
                 <div className="border-t border-teal-100 pt-4">
                   <p className="text-teal-500 text-xs uppercase tracking-wider font-semibold mb-2">Notes</p>
                   <p className="text-teal-900">{booking.notes}</p>
+                </div>
+              )}
+
+              {booking.payment && (
+                <div className="border-t border-teal-100 pt-4">
+                  <p className="text-teal-500 text-xs uppercase tracking-wider font-semibold mb-2">Payment Details</p>
+
+                  <div className="flex items-center gap-2 mb-3">
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-semibold capitalize inline-flex items-center gap-1 ${getPaymentColor(booking.paymentStatus)}`}
+                    >
+                      {booking.paymentStatus}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-sm text-teal-900">
+                      <span className="font-semibold text-teal-700">Method:</span> {booking.payment.paymentMethod}
+                    </p>
+                    <p className="text-sm text-teal-900">
+                      <span className="font-semibold text-teal-700">Amount:</span> PKR {booking.payment.amount?.toLocaleString() || 'N/A'}
+                    </p>
+
+                    {booking.payment.paymentProofUrl && (
+                      <div className="mt-3">
+                        <p className="text-xs text-teal-600 font-semibold uppercase mb-2">Payment Proof</p>
+                        <img
+                          src={booking.payment.paymentProofUrl}
+                          alt="Payment Proof"
+                          className="max-w-full h-auto rounded-lg border border-teal-100 cursor-pointer hover:opacity-90"
+                          onClick={() => window.open(booking.payment.paymentProofUrl, '_blank')}
+                        />
+                        {booking.payment.rejectionReason && (
+                          <p className="text-xs text-red-600 mt-2">
+                            Rejection reason: {booking.payment.rejectionReason}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

@@ -104,7 +104,14 @@ function BookingsPage() {
   }
 
   const canPay = (booking) => {
-    return booking.status === 'approved' && booking.paymentStatus === 'pending'
+    const isPayWindow = booking.status === 'pending' || booking.status === 'approved'
+    if (!isPayWindow) return false
+    if (booking.paymentStatus === 'paid') return false
+
+    // If proof is already submitted and waiting for owner verification, block resubmission.
+    if (booking.payment?.status === 'pending') return false
+
+    return true
   }
 
   return (

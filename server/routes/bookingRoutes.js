@@ -1,6 +1,7 @@
 // server/routes/bookingRoutes.js
 import express from 'express';
 import { protect, authorize } from '../middleware/auth.js';
+import { uploadSingle } from '../middleware/upload.js';
 import {
   createBooking,
   getMyBookings,
@@ -27,7 +28,13 @@ router.delete('/:bookingId', protect, authorize('student'), cancelBooking);
 
 // Booking status and payment routes
 router.put('/:bookingId/status', protect, authorize('owner'), updateBookingStatus);
-router.post('/:bookingId/payment', protect, authorize('student'), submitPayment);
+router.post(
+  '/:bookingId/payment',
+  protect,
+  authorize('student'),
+  uploadSingle('paymentProof'),
+  submitPayment
+);
 router.put('/:bookingId/payment/status', protect, authorize('owner'), updatePaymentStatus);
 
 export default router;

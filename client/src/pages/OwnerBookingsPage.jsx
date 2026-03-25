@@ -143,7 +143,7 @@ function OwnerBookingsPage() {
     ? ownerBookings 
     : ownerBookings.filter(b => b.status === filterStatus)
 
-  const pendingPayments = ownerBookings.filter(b => b.paymentStatus === 'pending' && b.status === 'approved')
+  const pendingPayments = ownerBookings.filter((b) => b.paymentStatus === 'pending')
   const totalRevenue = ownerBookings
     .filter(b => b.paymentStatus === 'paid')
     .reduce((sum, b) => sum + (b.room?.monthlyRent || 0) * b.durationMonths, 0)
@@ -278,7 +278,7 @@ function OwnerBookingsPage() {
                   <div className="flex gap-2 flex-wrap mb-4">
                     <button
                       onClick={() => handleApproveBooking(booking._id)}
-                      disabled={actionLoading === booking._id}
+                      disabled={actionLoading === booking._id || booking.paymentStatus !== 'paid'}
                       className="px-4 py-2 bg-green-600 hover:bg-green-700 disabled:bg-green-400 text-white font-medium rounded-lg transition-colors flex items-center gap-2 text-sm"
                     >
                       {actionLoading === booking._id ? (
@@ -300,7 +300,7 @@ function OwnerBookingsPage() {
                 )}
 
                 {/* Payment Status Actions */}
-                {booking.status === 'approved' && booking.payment && booking.paymentStatus === 'pending' && (
+                {booking.payment && booking.paymentStatus === 'pending' && (
                   <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
                     <p className="text-sm text-yellow-800 mb-3">⏳ Student has submitted payment proof. Please verify and confirm.</p>
                     
@@ -364,7 +364,7 @@ function OwnerBookingsPage() {
                 )}
 
                 {/* Payment Not Submitted Yet */}
-                {booking.status === 'approved' && !booking.payment && (
+                {!booking.payment && (
                   <div className="mb-4 p-4 bg-gray-50 border border-gray-200 rounded-lg">
                     <p className="text-sm text-gray-600">⏳ Awaiting student payment submission...</p>
                   </div>

@@ -9,7 +9,6 @@ function PaymentModal({ isOpen, onClose, booking, onSuccess }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('jazzcash')
-  const [amount, setAmount] = useState('')
   const fileInputRef = useRef(null)
 
   if (!isOpen || !booking) return null
@@ -28,13 +27,8 @@ function PaymentModal({ isOpen, onClose, booking, onSuccess }) {
   }
 
   const handleSubmit = async () => {
-    if (!screenshot || !amount || !paymentMethod) {
-      setError('Please fill all fields')
-      return
-    }
-
-    if (Number(amount) <= 0) {
-      setError('Amount must be greater than 0')
+    if (!screenshot || !paymentMethod) {
+      setError('Please upload a payment screenshot and select a payment method')
       return
     }
 
@@ -42,15 +36,10 @@ function PaymentModal({ isOpen, onClose, booking, onSuccess }) {
     setError('')
 
     try {
-      // Create FormData with file and payment details
       const formData = new FormData()
-      formData.append('file', screenshot)
+      formData.append('paymentProof', screenshot)
       formData.append('paymentMethod', paymentMethod)
-      formData.append('amount', Number(amount))
 
-      console.log('📤 Submitting payment to backend with file...')
-      
-      // Submit payment with file to backend (backend will upload to Cloudinary)
       const response = await bookings.submitPaymentWithFile(booking._id, formData)
 
       if (response.data.success) {
@@ -75,7 +64,6 @@ function PaymentModal({ isOpen, onClose, booking, onSuccess }) {
     setPreviewUrl('')
     setSubmitted(false)
     setError('')
-    setAmount('')
     setPaymentMethod('jazzcash')
     onClose()
   }
@@ -150,19 +138,6 @@ function PaymentModal({ isOpen, onClose, booking, onSuccess }) {
 
               <div className="mb-5">
                 <label className="block text-sm font-semibold text-teal-800 mb-2">
-                  Amount (PKR)
-                </label>
-                <input
-                  type="number"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder={`e.g., ${monthlyRent}`}
-                  className="w-full px-3 py-2 border border-teal-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
-                />
-              </div>
-
-              <div className="mb-5">
-                <label className="block text-sm font-semibold text-teal-800 mb-2">
                   Upload Payment Screenshot
                 </label>
                 <input
@@ -213,9 +188,9 @@ function PaymentModal({ isOpen, onClose, booking, onSuccess }) {
 
               <button
                 onClick={handleSubmit}
-                disabled={!screenshot || !amount || loading}
+                disabled={!screenshot || !paymentMethod || loading}
                 className={`w-full py-3 text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 ${
-                  screenshot && amount && !loading
+                  screenshot && paymentMethod && !loading
                     ? 'bg-teal-600 hover:bg-teal-700 text-white'
                     : 'bg-teal-100 text-teal-400 cursor-not-allowed'
                 }`}

@@ -74,6 +74,29 @@ export const getPaymentByBooking = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Payment not found' });
     }
 
+    // Block admin from viewing payment proofs/details.
+    if (req.user?.role === 'admin') {
+      return res.status(403).json({ success: false, message: 'Forbidden' });
+    }
+
+    const booking = payment.booking;
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking not found' });
+    }
+
+    // Enforce ownership: only the student (booking.student) or owner (booking.owner) can view.
+    if (req.user?.role === 'student') {
+      if (booking.student.toString() !== req.user._id.toString()) {
+        return res.status(403).json({ success: false, message: 'Forbidden' });
+      }
+    } else if (req.user?.role === 'owner') {
+      if (booking.owner.toString() !== req.user._id.toString()) {
+        return res.status(403).json({ success: false, message: 'Forbidden' });
+      }
+    } else {
+      return res.status(403).json({ success: false, message: 'Forbidden' });
+    }
+
     res.json({ success: true, payment });
   } catch (err) {
     console.error('Get payment error:', err);
