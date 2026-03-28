@@ -1,7 +1,7 @@
 import React from 'react'
 import { Search } from 'lucide-react'
 
-function HeroSearch({ searchQuery, setSearchQuery, onSearch }) {
+function HeroSearch({ searchQuery, setSearchQuery }) {
   return (
     <section className="relative bg-teal-700 overflow-hidden">
       <div className="absolute inset-0 opacity-10">
@@ -31,15 +31,8 @@ function HeroSearch({ searchQuery, setSearchQuery, onSearch }) {
                   className="w-full py-3 text-sm text-teal-900 placeholder-teal-400 outline-none bg-transparent"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && onSearch()}
                 />
               </div>
-              <button
-                onClick={onSearch}
-                className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-xl transition-colors shrink-0"
-              >
-                Search
-              </button>
             </div>
           </div>
 
@@ -47,7 +40,7 @@ function HeroSearch({ searchQuery, setSearchQuery, onSearch }) {
             {["University of Education", "UET Lahore", "FAST-NUCES", "Kinnaird College"].map((tag) => (
               <button
                 key={tag}
-                onClick={() => { setSearchQuery(tag); onSearch() }}
+                onClick={() => setSearchQuery(tag)}
                 className="px-3 py-1.5 text-xs font-medium text-teal-200 bg-white/10 hover:bg-white/20 rounded-full transition-colors"
               >
                 {tag}

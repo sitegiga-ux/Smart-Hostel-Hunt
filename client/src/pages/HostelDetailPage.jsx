@@ -515,6 +515,79 @@ function HostelDetailPage() {
 
             <div className="p-6">
               <form onSubmit={handleBookingSubmit} className="space-y-4">
+                {/* Room Selection */}
+                <div>
+                  <label className="block text-sm font-medium text-teal-700 mb-2">Select Room</label>
+                  {rooms && rooms.length > 0 ? (
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
+                      {rooms.map((room) => (
+                        <label
+                          key={room._id}
+                          className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer transition-all ${
+                            bookingData.roomId === room._id
+                              ? 'border-teal-500 bg-teal-50'
+                              : 'border-teal-200 hover:border-teal-300'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="roomId"
+                            value={room._id}
+                            checked={bookingData.roomId === room._id}
+                            onChange={(e) => {
+                              setBookingData({ 
+                                ...bookingData, 
+                                roomId: e.target.value,
+                                roomType: room.roomType 
+                              })
+                            }}
+                            className="mt-1 w-4 h-4 text-teal-600"
+                            disabled={bookingSubmitting || room.status !== 'available'}
+                          />
+                          <div className="flex-1">
+                            <div className="flex items-center justify-between">
+                              <span className="font-medium text-teal-900">
+                                Room {room.roomNumber}
+                              </span>
+                              <span className={`text-xs px-2 py-0.5 rounded-full ${
+                                room.status === 'available' 
+                                  ? 'bg-green-100 text-green-700' 
+                                  : 'bg-red-100 text-red-700'
+                              }`}>
+                                {room.status}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3 mt-1 text-xs text-teal-600">
+                              <span className="capitalize">{room.roomType}</span>
+                              <span>•</span>
+                              <span>{room.capacity} beds</span>
+                              <span>•</span>
+                              <span>PKR {room.monthlyRent?.toLocaleString()}/month</span>
+                            </div>
+                            {room.facilities && room.facilities.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-2">
+                                {room.facilities.slice(0, 3).map((fac) => (
+                                  <span key={fac} className="text-xs bg-teal-100 text-teal-700 px-1.5 py-0.5 rounded">
+                                    {fac}
+                                  </span>
+                                ))}
+                                {room.facilities.length > 3 && (
+                                  <span className="text-xs text-teal-500">+{room.facilities.length - 3}</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-4 bg-teal-50 rounded-lg border border-teal-200">
+                      <BedDouble className="w-8 h-8 text-teal-300 mx-auto mb-2" />
+                      <p className="text-sm text-teal-600">No rooms available for booking</p>
+                    </div>
+                  )}
+                </div>
+
                 <div>
                   <label className="block text-sm font-medium text-teal-700 mb-1.5">Check-in Date</label>
                   <div className="relative">
@@ -522,34 +595,11 @@ function HostelDetailPage() {
                     <input
                       type="date"
                       required
-                      disabled={bookingSubmitting}
+                      disabled={bookingSubmitting || !bookingData.roomId}
                       value={bookingData.checkIn}
                       onChange={(e) => setBookingData({ ...bookingData, checkIn: e.target.value })}
                       className="w-full pl-10 pr-3 py-2.5 border border-teal-200 rounded-lg text-sm text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent disabled:bg-teal-50"
                     />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-teal-700 mb-1.5">Room Type</label>
-                  <div className="relative">
-                    <BedDouble className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-teal-400" />
-                    <select
-                      required
-                      disabled={bookingSubmitting}
-                      value={bookingData.roomType}
-                      onChange={(e) => setBookingData({ ...bookingData, roomType: e.target.value })}
-                      className="w-full pl-10 pr-3 py-2.5 border border-teal-200 rounded-lg text-sm text-teal-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent disabled:bg-teal-50"
-                    >
-                      <option value="">Select room type</option>
-                      {rooms && rooms.length > 0 ? (
-                        rooms.map((room) => (
-                          <option key={room._id} value={room.roomType}>{room.roomType}</option>
-                        ))
-                      ) : (
-                        <option disabled>No rooms available</option>
-                      )}
-                    </select>
                   </div>
                 </div>
 
@@ -560,7 +610,7 @@ function HostelDetailPage() {
                     min="1"
                     max="12"
                     required
-                    disabled={bookingSubmitting}
+                    disabled={bookingSubmitting || !bookingData.roomId}
                     value={bookingData.duration}
                     onChange={(e) => setBookingData({ ...bookingData, duration: e.target.value })}
                     className="w-full px-3 py-2.5 border border-teal-200 rounded-lg text-sm text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent disabled:bg-teal-50"
@@ -571,7 +621,7 @@ function HostelDetailPage() {
                   <label className="block text-sm font-medium text-teal-700 mb-1.5">Notes (optional)</label>
                   <textarea
                     rows="3"
-                    disabled={bookingSubmitting}
+                    disabled={bookingSubmitting || !bookingData.roomId}
                     value={bookingData.notes}
                     onChange={(e) => setBookingData({ ...bookingData, notes: e.target.value })}
                     className="w-full px-3 py-2.5 border border-teal-200 rounded-lg text-sm text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent resize-none disabled:bg-teal-50"
@@ -589,10 +639,16 @@ function HostelDetailPage() {
                   </div>
                 )}
 
+                {!bookingData.roomId && rooms && rooms.length > 0 && (
+                  <p className="text-sm text-amber-600 text-center bg-amber-50 p-2 rounded-lg border border-amber-200">
+                    Please select a room to continue
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  disabled={bookingSubmitting}
-                  className="w-full py-3 bg-teal-600 hover:bg-teal-700 disabled:bg-teal-400 text-white text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
+                  disabled={bookingSubmitting || !bookingData.roomId}
+                  className="w-full py-3 bg-teal-600 hover:bg-teal-700 disabled:bg-teal-300 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
                 >
                   {bookingSubmitting ? (
                     <>
@@ -600,7 +656,10 @@ function HostelDetailPage() {
                       Processing...
                     </>
                   ) : (
-                    'Continue to Payment'
+                    <>
+                      <Calendar className="w-4 h-4" />
+                      {bookingData.roomId ? 'Continue to Payment' : 'Select a Room First'}
+                    </>
                   )}
                 </button>
               </form>

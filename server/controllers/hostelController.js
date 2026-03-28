@@ -63,10 +63,10 @@ export const createHostel = async (req, res) => {
   }
 };
 
-// GET /api/hostels (public - approved & active only by default)
+// GET /api/hostels (public - approved & active only for landing page)
 export const getHostels = async (req, res) => {
   try {
-    const { city, minRent, maxRent, genderPolicy, status } = req.query;
+    const { city, minRent, maxRent, genderPolicy, status, search } = req.query;
 
     const filter = {
       status: 'approved',
@@ -75,26 +75,38 @@ export const getHostels = async (req, res) => {
 
     if (city) filter.city = city;
     if (genderPolicy) filter.genderPolicy = genderPolicy;
-    
-    // Admin override (for dashboard)
+
+    // Admin override (for dashboard) - only if explicitly requested
     if (status === 'all' || status === 'pending' || status === 'rejected') {
       delete filter.status;
       if (status !== 'all') filter.status = status;
     }
 
-    if (minRent || maxRent) {
+    // Search functionality - search in name, city, university, and address
+    if (search) {
+      const searchRegex = new RegExp(search, 'i'); // Case-insensitive regex
       filter.$or = [
-        { minRent: {} },
-        { maxRent: {} }
+        { name: searchRegex },
+        { city: searchRegex },
+        { university: searchRegex },
+        { address: searchRegex }
       ];
-      
+    }
+
+    if (minRent || maxRent) {
+      const rentFilters = [];
+
       if (minRent) {
-        filter.$or[0].minRent.$gte = Number(minRent);
-        filter.$or[1].maxRent.$gte = Number(minRent);
+        rentFilters.push({ minRent: { $gte: Number(minRent) } });
+        rentFilters.push({ maxRent: { $gte: Number(minRent) } });
       }
       if (maxRent) {
-        filter.$or[0].minRent.$lte = Number(maxRent);
-        filter.$or[1].maxRent.$lte = Number(maxRent);
+        rentFilters.push({ minRent: { $lte: Number(maxRent) } });
+        rentFilters.push({ maxRent: { $lte: Number(maxRent) } });
+      }
+
+      if (rentFilters.length > 0) {
+        filter.$or = rentFilters;
       }
     }
 

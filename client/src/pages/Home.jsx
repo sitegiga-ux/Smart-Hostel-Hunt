@@ -9,7 +9,6 @@ import { SearchX, Loader } from 'lucide-react'
 
 function Home() {
   const [searchQuery, setSearchQuery] = useState('')
-  const [activeSearch, setActiveSearch] = useState('')
   const [allHostels, setAllHostels] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
@@ -26,7 +25,8 @@ function Home() {
         setIsLoading(true)
         setError('')
         const { data } = await api.list()
-        setAllHostels(data.data || [])
+        console.log('Fetched hostels:', data)
+        setAllHostels(data.hostels || [])
       } catch (err) {
         console.error('Error fetching hostels:', err)
         setError('Failed to load hostels. Please try again later.')
@@ -38,39 +38,40 @@ function Home() {
     fetchHostels()
   }, [])
 
-  const handleSearch = () => {
-    setActiveSearch(searchQuery)
-  }
-
   const filteredHostels = useMemo(() => {
     return allHostels.filter((hostel) => {
-      if (activeSearch) {
-        const query = activeSearch.toLowerCase()
+      // Search filter - search in name, city, university, and address
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase()
         const matchesSearch =
           hostel.name?.toLowerCase().includes(query) ||
-          hostel.city?.toLowerCase().includes(query)
+          hostel.city?.toLowerCase().includes(query) ||
+          hostel.university?.toLowerCase().includes(query) ||
+          hostel.address?.toLowerCase().includes(query)
         if (!matchesSearch) return false
       }
 
+      // Gender filter
       if (filters.gender && hostel.genderPolicy !== filters.gender && !(filters.gender === '' && hostel.genderPolicy === 'both')) return false
 
+      // Rent filter
       if (filters.rent) {
         const [min, max] = filters.rent.split('-').map(Number)
         if (hostel.minRent < min || hostel.maxRent > max) return false
       }
 
+      // Facility filter
       if (filters.facility) {
         if (!hostel.facilities?.includes(filters.facility)) return false
       }
 
       return true
     })
-  }, [activeSearch, filters, allHostels])
+  }, [searchQuery, filters, allHostels])
 
   const clearFilters = () => {
     setFilters({ rent: '', gender: '', facility: '' })
     setSearchQuery('')
-    setActiveSearch('')
   }
 
   return (
@@ -79,7 +80,6 @@ function Home() {
       <HeroSearch
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
-        onSearch={handleSearch}
       />
 
       <main className="max-w-7xl mx-auto px-4 lg:px-8 py-8">
@@ -92,7 +92,7 @@ function Home() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h2 className="text-xl font-bold text-teal-900">
-              {activeSearch ? `Results for "${activeSearch}"` : 'Available Hostels'}
+              {searchQuery ? `Results for "${searchQuery}"` : 'Available Hostels'}
             </h2>
             <p className="text-sm text-teal-500 mt-0.5">
               {filteredHostels.length} hostel{filteredHostels.length !== 1 ? 's' : ''} found
